@@ -1,0 +1,17 @@
+{
+  "name": "raanny",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @raanny/web dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "test:db": "test/run_tests.sh",
+    "test:db:supabase": "supabase db reset && test/run_tests_supabase.sh"
+  }
+}

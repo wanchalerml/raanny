@@ -1,0 +1,26 @@
+{
+  // Raanny web app on Cloudflare Workers (OpenNext adapter). Separate Worker from Bisedd (bisedd-web).
+  // Deploy only after Kelvin approves (custom domain raanny.bisedd.com lives in the bisedd.com zone, brand-04).
+  //   root directory: apps/web
+  //   build command:  pnpm run build:cf
+  //   deploy command: pnpm run deploy:cf
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "raanny-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-09-25",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    // Self-reference used by OpenNext for revalidation; must match "name".
+    { "binding": "WORKER_SELF_REFERENCE", "service": "raanny-web" }
+  ],
+  "routes": [{ "pattern": "raanny.bisedd.com", "custom_domain": true }],
+  "vars": {
+    // Public values only. Secrets never go here.
+    "APP_URL": "https://raanny.bisedd.com"
+  },
+  "observability": { "enabled": true }
+}
