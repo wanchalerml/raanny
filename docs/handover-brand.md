@@ -11,7 +11,8 @@
 ## 2) สถานะ (3 พ.ย. 2569)
 - **สเปกอนุมัติแล้ว** (Kelvin 3 พ.ย.): `docs/SPEC.md` = ส่งออกจาก Claude Doc https://claude.ai/artifact/XXJLrd5ym4Ldof4zqUuCFT (FR-R01–R56, IC-01–IC-11, R0–R6)
 - **สัญญาเชื่อมต่อส่งแชท bisedd-backend แล้ว** (send_message 3 พ.ย.) — ฝั่ง Bisedd ยังไม่เริ่ม/ยังไม่ตอบ
-- **R0 โครงระบบ**: โค้ดเสร็จ ทดสอบในแชทผ่าน (`docs/milestones/R0.md`) · ยังไม่ได้รัน CI บน GitHub · ยังไม่มี Supabase project · ยังไม่ deploy
+- **R0 โครงระบบ**: โค้ดเสร็จ · **push ขึ้น main แล้ว 4 พ.ย. (7527739) + CI เขียวทั้ง 2 งาน** (`docs/milestones/R0.md`) · ยังไม่มี Supabase project · ยังไม่ deploy
+- 4 พ.ย.: สาเหตุที่แชทก่อนเข้า repo ไม่ได้ = **repo raanny ยังไม่ถูกสร้างบน GitHub** (404 ใน Chrome ของ Kelvin) · แชทเลขาเปิดหน้า github.com/new ให้ Kelvin สร้าง (Private ว่าง) + เพิ่ม raanny ในสิทธิ์แอป Claude (Only select repositories, Kelvin สั่ง save) แล้ว push จาก bundle ได้ทันทีในแชทเดิม ไม่ต้องเปิดแชทใหม่
 - ตัดสินแล้ว 3 พ.ย.: คิดค่าคอม**ทั้งยอด** · ยอดไม่ถึง 1,000 ยกไปรวม**ภายใน 30 วัน นับทีละยอด** (แทน "ไม่หมดอายุ") · **รวมยอดซื้อส่วนตัว**ของพาร์ทเนอร์ (แทน "ไม่นับ") · เกณฑ์พักจ่าย ≥ 10,000 บาท และ ≥ 5 เท่าค่าเฉลี่ย 30 วัน
 
 ## 3) งานค้าง / รอ Kelvin
