@@ -1,3 +1,4 @@
+import type { D1Database, D1PreparedStatement } from "./d1-types";
 import { actorId, requireRole, type Actor } from "./actor";
 
 // FR-R54c: callers put this statement in the same batch() as the change it records.

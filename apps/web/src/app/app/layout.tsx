@@ -1,0 +1,26 @@
+import Link from "next/link";
+import { requireViewer } from "@/lib/server/session";
+
+export default async function AppLayout({ children }: LayoutProps<"/app">) {
+  const { session, actor } = await requireViewer();
+  const hasPartner = actor.kind === "partner" && !!actor.partnerId;
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-6">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 pb-4">
+        <Link href="/app" className="text-lg font-bold">Raanny</Link>
+        {hasPartner && (
+          <nav className="flex gap-4 text-sm">
+            <Link href="/app" className="hover:underline">ภาพรวม</Link>
+            <Link href="/app/links" className="hover:underline">ลิงก์และ QR</Link>
+            <Link href="/app/profile" className="hover:underline">โปรไฟล์</Link>
+          </nav>
+        )}
+        <form action="/logout" method="post" className="ml-auto">
+          <span className="mr-3 text-sm text-slate-500">{session.displayName ?? session.email ?? ""}</span>
+          <button className="text-sm text-slate-600 underline">ออกจากระบบ</button>
+        </form>
+      </header>
+      <div className="pt-6">{children}</div>
+    </div>
+  );
+}

@@ -19,3 +19,5 @@
 | Q-D1 | ล็อกอินด้วยอีเมล: ใช้บริการส่งอีเมลไหน หรือไม่มี | ไม่มี — Google + LINE | รอ Kelvin (SPEC-D1) |
 | Q-D2 | ตัวเลขแผนฟรีของ Cloudflare ตรง dashboard ไหม (Worker 3 MB, จำนวน Cron Trigger, วันกู้คืน Time Travel) | ตาม SPEC-D1 | รอ Kelvin |
 | Q-D3 | R2 ต้องผูกบัตรก่อนเปิดใช้ไหม | ใช้ R2 · ถ้าไม่ได้ เลื่อนการยืนยันตัวตน (R4) | รอ Kelvin |
+| Q-R1-1 | ปุ่ม "ลองใช้ Bisedd ฟรี" ไปหน้าไหนของ Bisedd (ตอนนี้ `app.bisedd.com/login?ref=…` — Bisedd รับ `?ref=` ได้ทุกหน้า) | `/login` | รอ Kelvin / bisedd-backend |
+| Q-R1-2 | ข้อความเงื่อนไขพาร์ทเนอร์ฉบับจริง (ตอนนี้เป็นกติกาสั้น ๆ ฉบับร่าง `2026-11-draft`) | ฉบับร่าง + ปิดรับสมัครคนทั่วไป (`partner_signup` = staff_only) | รอนักกฎหมาย (brand-10) |

@@ -8,3 +8,6 @@ supabase/.branches/
 supabase/.temp/
 .DS_Store
 *.log
+.dev.vars
+.dev.vars.*
+.wrangler/

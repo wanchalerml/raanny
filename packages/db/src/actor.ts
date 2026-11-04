@@ -25,6 +25,12 @@ export function requireRole(actor: Actor, role: StaffRole): void {
   if (!hasRole(actor, role)) throw new DbAuthError(`requires staff role ${role}`);
 }
 
+/** The partner id of a partner actor that has finished onboarding (FR-R54b: never taken from request input). */
+export function requirePartner(actor: Actor): string {
+  if (actor.kind !== "partner" || !actor.partnerId) throw new DbAuthError("requires a partner");
+  return actor.partnerId;
+}
+
 export function actorId(actor: Actor): string | null {
   switch (actor.kind) {
     case "partner":

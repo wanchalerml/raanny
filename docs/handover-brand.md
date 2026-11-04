@@ -12,6 +12,7 @@
 - **สเปกอนุมัติแล้ว** (Kelvin 3 พ.ย.): `docs/SPEC.md` = ส่งออกจาก Claude Doc https://claude.ai/artifact/XXJLrd5ym4Ldof4zqUuCFT (FR-R01–R56, IC-01–IC-11, R0–R6)
 - **สัญญาเชื่อมต่อส่งแชท bisedd-backend แล้ว** (send_message 3 พ.ย.) — ฝั่ง Bisedd ยังไม่เริ่ม/ยังไม่ตอบ
 - **4 พ.ย.: ย้ายไป Cloudflare ฟรีทั้งหมด** (Supabase แผนฟรีเต็ม 2 project, Kelvin ไม่อัปเกรด) → ฉบับแก้ `docs/SPEC-D1.md` Kelvin อนุมัติ (brand-18) · **R0 ทำใหม่บน D1** (`docs/milestones/R0.md`): ทดสอบในแชทผ่านครบ + CI เขียว (run 41854654244) · ยังไม่มี D1/R2 จริง (database_id ใน wrangler เป็นค่าว่าง 000…) · ยังไม่ deploy
+- **R1 สมัคร + ลิงก์ (4 พ.ย.)**: โค้ดเสร็จ (`docs/milestones/R1.md`) · migration 0002 · ล็อกอิน Google/LINE, สมัคร (เปิดเฉพาะอีเมลเจ้าหน้าที่ `partner_signup` = staff_only), รหัส/ลิงก์/QR/การ์ด, หน้า `/p/…` นับคลิก · ทดสอบ 43 test + Chromium/wrangler dev ผ่าน · ยังไม่ได้ล็อกอินจริง · `raanny-web` 2.40 MB · Kelvin สร้าง D1/R2 แล้ว แต่ยังไม่ได้ส่ง database_id
 - 4 พ.ย.: สาเหตุที่แชทก่อนเข้า repo ไม่ได้ = **repo raanny ยังไม่ถูกสร้างบน GitHub** (404 ใน Chrome ของ Kelvin) · แชทเลขาเปิดหน้า github.com/new ให้ Kelvin สร้าง (Private ว่าง) + เพิ่ม raanny ในสิทธิ์แอป Claude (Only select repositories, Kelvin สั่ง save) แล้ว push จาก bundle ได้ทันทีในแชทเดิม ไม่ต้องเปิดแชทใหม่
 - ตัดสินแล้ว 3 พ.ย.: คิดค่าคอม**ทั้งยอด** · ยอดไม่ถึง 1,000 ยกไปรวม**ภายใน 30 วัน นับทีละยอด** (แทน "ไม่หมดอายุ") · **รวมยอดซื้อส่วนตัว**ของพาร์ทเนอร์ (แทน "ไม่นับ") · เกณฑ์พักจ่าย ≥ 10,000 บาท และ ≥ 5 เท่าค่าเฉลี่ย 30 วัน
 

@@ -1,5 +1,12 @@
 export * from "./actor";
 export * from "./audit";
+export * from "./auth";
+export * from "./clicks";
+export * from "./codes";
+export * from "./ids";
+export * from "./links";
+export * from "./partners";
 export * from "./settings";
 export * from "./staff";
 export * from "./time";
+export type * from "./d1-types";

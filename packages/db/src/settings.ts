@@ -1,8 +1,11 @@
+import type { D1Database } from "./d1-types";
 import { DbInputError, requireRole, type Actor } from "./actor";
 import { auditStatement } from "./audit";
 
 // FR-R47: versioned settings. Reading is open to every signed-in actor (the values are not secret).
-export const SETTING_KEYS = ["attribution_days", "bind_months", "carry_days", "refund_policy", "anomaly_hold"] as const;
+export const SETTING_KEYS = [
+  "attribution_days", "bind_months", "carry_days", "refund_policy", "anomaly_hold", "partner_signup",
+] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
 /** The value in force at `at` (default now), or undefined when the key has no row yet. */

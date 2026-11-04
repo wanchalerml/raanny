@@ -1,3 +1,4 @@
+import type { D1Database } from "./d1-types";
 import type { StaffRole } from "./actor";
 
 // FR-R01f: used by the sign-in flow (before an actor exists) to decide whether a Google account is staff.
