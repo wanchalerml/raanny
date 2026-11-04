@@ -1,4 +1,4 @@
-<!-- ส่งออกจาก Claude Doc https://claude.ai/artifact/XXJLrd5ym4Ldof4zqUuCFT (rev 24, 3 พ.ย. 2569) · Kelvin อนุมัติ 3 พ.ย. 2569
+<!-- ส่งออกจาก Claude Doc https://claude.ai/artifact/XXJLrd5ym4Ldof4zqUuCFT (rev 27, 4 พ.ย. 2569) · Kelvin อนุมัติ 3 พ.ย. 2569
      ไฟล์นี้เป็นแหล่งจริงใน repo · แก้สเปกเมื่อไหร่ ให้แก้ทั้ง Claude Doc และไฟล์นี้ (ข้อที่เปลี่ยนใส่วันที่) -->
 
 # สเปก Raanny (ร้านนี้): แพลตฟอร์มพาร์ทเนอร์ ให้บริการโดย Bisedd
@@ -243,10 +243,22 @@ Raanny นับคลิก ส่วน Bisedd เป็นผู้บัน�
 ข้อตกลงอื่น:
 
 - **IC-07 ข้อมูลน้อยที่สุด:** `customer_ref` = รหัสทึบที่คงที่ต่อองค์กร (เช่น HMAC ของ org id) ไม่ใช่ uuid ชื่อ หรืออีเมล · `payer_tax_id_hash` ใช้จับการซื้อส่วนตัว (FR-R20) · ชื่อบัญชีธนาคารพาร์ทเนอร์ไม่ส่งไป Bisedd
-- **IC-08 secret (Kelvin ตั้งเอง แชทไม่เห็นค่า):** `BISEDD_WEBHOOK_SECRET` สองฝั่ง · `RAANNY_LOOKUP_KEY` · `BISEDD_PARTNER_API_KEY` (สิทธิ์เฉพาะ partner API ขององค์กร RREVX) · เปลี่ยนคีย์ได้โดยใช้ได้สองตัวช่วงสลับ
+- **IC-08 secret (Kelvin ตั้งเอง แชทไม่เห็นค่า):** `BISEDD_WEBHOOK_SECRET` สองฝั่ง · `RAANNY_LOOKUP_KEY` · `BISEDD_PARTNER_API_KEY` (สิทธิ์เฉพาะ partner API ขององค์กร RREVX) · RAANNY\_TAXID\_HMAC\_KEY สองฝั่ง (4 พ.ย.) · เปลี่ยนคีย์ได้โดยใช้ได้สองตัวช่วงสลับ
 - **IC-09 หน้าจอ Bisedd (งานแชท bisedd-backend):** ช่อง "รหัสผู้แนะนำ" ตอนสมัครและในตั้งค่าจนกว่าจะซื้อครั้งแรก · แสดง "แนะนำโดย <ชื่อ>" พร้อมปุ่มเปลี่ยน · /terms /privacy พูดถึงโปรแกรมพาร์ทเนอร์ · ความสัมพันธ์กับส่วนลดแนะนำเพื่อนรอ brand-09
 - **IC-10 คุกกี้และความปลอดภัย:** ไม่มีฝั่งไหนอ่านคุกกี้ของอีกฝั่ง · Bisedd คงตรวจ Origin ของ Server Actions
 - **IC-11 การเปลี่ยนสัญญา:** เพิ่มฟิลด์ได้เสมอ · เปลี่ยน/ลบฟิลด์ต้องขึ้น `api_version` ใหม่ ตกลงสองแชท + Kelvin อนุมัติ
+
+บันทึกจากแชท bisedd-backend (4 พ.ย. 2569, PR wanchalerml/bisedd#150, migration 0086 ปิดด้วย flag, ทำ IC-01–IC-04, IC-07, IC-09 — IC-05/06 ทำคู่ R4):
+
+- ทุก data object มี `livemode` · การซื้อโหมดทดสอบไม่ส่ง เว้นแต่ Bisedd เปิด `include_test`
+- `payment.succeeded` ส่งเมื่อออกใบกำกับแล้ว (ช้ากว่าการจ่ายไม่กี่วินาที) — ยอดที่จ่ายก่อนเที่ยงคืนแต่ webhook มาหลัง ถูกเก็บด้วย IC-04 ตอน 00:10 · `payment_ref` = `py_<32 hex>`, `refund_ref` = `rf_<32 hex>`, `customer_ref` = `cus_<24 hex>` สุ่มต่อองค์กร
+- `dispute.updated` ตอนนี้ส่งได้แค่ `lost` (Bisedd QUESTIONS #214) — การพักจ่ายเพราะข้อโต้แย้งค้าง (FR-R27) จะทำได้เมื่อมี `open`
+- `payer_tax_id_hash` = HMAC-SHA256 hex ตัวเล็ก key `RAANNY_TAXID_HMAC_KEY` msg = เลขผู้เสียภาษี 13 หลัก (ตัดอักขระที่ไม่ใช่ตัวเลข ไม่รวมสาขา) · ไม่มีเลขหรือไม่มี key = null · ห้าม log เลขดิบ · ค่าทดสอบ key `test-key` msg `0105556123456` = `f6759d9a55f09e99cf47aaacc3c6c337575bb66291c6edfb406b5e710671504f` (Kelvin อนุมัติ 4 พ.ย., brand-17)
+- ส่งซ้ำหลัง 1, 5, 30 นาที, 2, 5 ชม. แล้วทุก 10 ชม. รวม 9 ครั้ง · ช่วงเปลี่ยน secret มี `v1` สองค่า
+- IC-04 ตอบ `{object: "list", date, data: [...]}` · 401 คีย์ผิด · 400 date ผิดรูป
+- IC-02 เรียกตอนสร้างองค์กร/เปลี่ยนรหัส ถ้า Raanny ไม่ตอบเก็บรหัสแบบ `verified=false` (ไม่บล็อกการสมัคร) · รหัสที่พิมพ์เองแล้ว 404/inactive = ปฏิเสธ · เก็บ `primary_code`
+- secret ฝั่ง Bisedd: Vault `raanny_webhook_secret`, `raanny_partner_api_key` + Worker secret `RAANNY_LOOKUP_KEY` (Kelvin ตั้งเอง)
+- รหัสพาร์ทเนอร์กับส่วนลดแนะนำเพื่อนตอนนี้ใช้คู่กันได้ (รอ brand-09, Bisedd QUESTIONS #215)
 
 ## ความปลอดภัย PDPA และลำดับงาน
 
