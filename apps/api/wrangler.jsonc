@@ -1,0 +1,26 @@
+{
+  // raanny-api: webhooks from Bisedd (IC-03), code lookup (IC-02), reconciliation (IC-04), cron jobs
+  // (FR-R60–R62) and access-checked R2 files (FR-R63). Plain TypeScript, no Next.js, so it stays small and fast.
+  // Deploy only after Kelvin approves. database_id comes from Kelvin after he creates the D1 database (brand-03).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "raanny-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-25",
+  "compatibility_flags": ["nodejs_compat"],
+  "routes": [{ "pattern": "raanny.bisedd.com/api/*", "zone_name": "bisedd.com" }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "raanny",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "../../migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "raanny-files" }],
+  "triggers": {
+    // FR-R60: every 5 minutes (webhooks + queued jobs) · 17:10 UTC = 00:10 Bangkok (reconcile, then close the day)
+    "crons": ["*/5 * * * *", "10 17 * * *"]
+  },
+  "vars": { "APP_URL": "https://raanny.bisedd.com" },
+  "observability": { "enabled": true }
+}

@@ -4,25 +4,25 @@
 > ชื่อแบรนด์เปลี่ยนจาก Raanly เป็น **Raanny** (อ่านว่า ร้านนี้) โดเมน `raanny.bisedd.com` (Kelvin 3 พ.ย.)
 
 ## 1) งานนี้คืออะไร
-- แพลตฟอร์มแยกจาก bisedd.com (repo นี้, Supabase project ของตัวเอง, Worker `raanny-web`) สำหรับแบรนด์การตลาด "ให้บริการโดย Bisedd"
+- แพลตฟอร์มแยกจาก bisedd.com (repo นี้, D1 `raanny` + R2 `raanny-files`, Worker `raanny-web` + `raanny-api` บนบัญชี Cloudflare เดียวกับ Bisedd แผนฟรี) สำหรับแบรนด์การตลาด "ให้บริการโดย Bisedd"
 - สมาชิกพาร์ทเนอร์ + รหัสแนะนำ/ลิงก์/QR + สถิติ + ค่าคอมขั้นบันไดรายวัน + เครื่องมือทำคลิป · สินค้า/บริการ (Token, ใบกำกับ, 50 ทวิ) อยู่ที่ Bisedd ในนาม RREVX
 - ไม่ใช่งานแชทนี้: แก้โค้ด repo bisedd (แชท bisedd-backend `session_01K7uRKp2jzMGjXK74KPC7Wk`) · โพสต์ Facebook (ห้าม)
 
-## 2) สถานะ (3 พ.ย. 2569)
+## 2) สถานะ (4 พ.ย. 2569)
 - **สเปกอนุมัติแล้ว** (Kelvin 3 พ.ย.): `docs/SPEC.md` = ส่งออกจาก Claude Doc https://claude.ai/artifact/XXJLrd5ym4Ldof4zqUuCFT (FR-R01–R56, IC-01–IC-11, R0–R6)
 - **สัญญาเชื่อมต่อส่งแชท bisedd-backend แล้ว** (send_message 3 พ.ย.) — ฝั่ง Bisedd ยังไม่เริ่ม/ยังไม่ตอบ
-- **R0 โครงระบบ**: โค้ดเสร็จ · **push ขึ้น main แล้ว 4 พ.ย. (7527739) + CI เขียวทั้ง 2 งาน** (`docs/milestones/R0.md`) · ยังไม่มี Supabase project · ยังไม่ deploy
+- **4 พ.ย.: ย้ายไป Cloudflare ฟรีทั้งหมด** (Supabase แผนฟรีเต็ม 2 project, Kelvin ไม่อัปเกรด) → ฉบับแก้ `docs/SPEC-D1.md` Kelvin อนุมัติ (brand-18) · **R0 ทำใหม่บน D1** (`docs/milestones/R0.md`): ทดสอบในแชทผ่านครบ · ยังไม่มี D1/R2 จริง (database_id ใน wrangler เป็นค่าว่าง 000…) · ยังไม่ deploy
 - 4 พ.ย.: สาเหตุที่แชทก่อนเข้า repo ไม่ได้ = **repo raanny ยังไม่ถูกสร้างบน GitHub** (404 ใน Chrome ของ Kelvin) · แชทเลขาเปิดหน้า github.com/new ให้ Kelvin สร้าง (Private ว่าง) + เพิ่ม raanny ในสิทธิ์แอป Claude (Only select repositories, Kelvin สั่ง save) แล้ว push จาก bundle ได้ทันทีในแชทเดิม ไม่ต้องเปิดแชทใหม่
 - ตัดสินแล้ว 3 พ.ย.: คิดค่าคอม**ทั้งยอด** · ยอดไม่ถึง 1,000 ยกไปรวม**ภายใน 30 วัน นับทีละยอด** (แทน "ไม่หมดอายุ") · **รวมยอดซื้อส่วนตัว**ของพาร์ทเนอร์ (แทน "ไม่นับ") · เกณฑ์พักจ่าย ≥ 10,000 บาท และ ≥ 5 เท่าค่าเฉลี่ย 30 วัน
 
 ## 3) งานค้าง / รอ Kelvin
 - หน้างานค้าง https://claude.ai/artifact/38DSNke8yvnGcQETHjHJUA (`chat == "brand"`, id `brand-01…15`) · แผนงาน https://claude.ai/artifact/1vwRdNWazsQyHfFAKvvD5q doc `brand-raanly`
-- เปิดอยู่: brand-01 เครื่องหมายการค้า Raanny/ร้านนี้ · 02 @raanny โซเชียล · 03 Supabase project (repo สร้างแล้ว) · 04 DNS raanny.bisedd.com · 06 คืนเงินหลังจ่าย · 07 ผูกลูกค้านานเท่าไร · 08 หน้าต่างนับผล · 09 ส่วนลดแนะนำเพื่อน · 10 นักกฎหมาย · 11 เพจทางการ · 13 ภาษีค่าคอมซื้อส่วนตัว · 14 พาร์ทเนอร์จด VAT · 15 ค่าธรรมเนียมโอน/ปัดเศษ
-- ปิดแล้ว: brand-05 (ทั้งยอด), brand-12 (นับทีละยอด)
+- เปิดอยู่: brand-01 เครื่องหมายการค้า Raanny/ร้านนี้ · 02 @raanny โซเชียล · 03 สร้าง D1 `raanny` + R2 `raanny-files` แล้วบอก database_id · 04 Workers Builds 2 Worker + DNS · 06–09 นโยบายค่าคอม · 10 นักกฎหมาย · 11 เพจทางการ · 13 ภาษีค่าคอมซื้อส่วนตัว · 14 พาร์ทเนอร์จด VAT · 15 ค่าธรรมเนียมโอน/ปัดเศษ · Q-D1–Q-D3 (SPEC-D1)
+- ปิดแล้ว: brand-05 (ทั้งยอด), brand-12 (นับทีละยอด), brand-16 (repo), brand-17 (HMAC เลขผู้เสียภาษี), brand-18 (อนุมัติฉบับแก้ D1)
 
 ## 4) การตัดสินใจของ Kelvin (3 พ.ย. 2569) + กฎห้ามทำ
 - แบรนด์การตลาดใหม่ + "ให้บริการโดย Bisedd" · พัฒนา platform แยกกัน · ระบบสมาชิก มีรหัสแนะนำ
-- **ชื่อแบรนด์ Raanny ใช้ subdomain บน bisedd.com** (เสนอ `raanny.bisedd.com`) — ยังเป็นแพลตฟอร์มแยก (repo/Supabase/Worker ของตัวเอง) แค่ผูกโดเมน
+- **ชื่อแบรนด์ Raanny ใช้ subdomain บน bisedd.com** (เสนอ `raanny.bisedd.com`) — ยังเป็นแพลตฟอร์มแยก (repo/D1/Worker ของตัวเอง) แค่ผูกโดเมน
 - คุกกี้: Bisedd ตั้ง `bisedd_src` และ `bisedd_in` ที่ `.bisedd.com` (ดู `apps/web/src/lib/signup-source.ts` `sourceCookieDomain`) เบราว์เซอร์จะส่งมาที่ Raanny ด้วย → **ห้ามอ่าน/เขียน/ลบคุกกี้ `bisedd_*`** · คุกกี้ของ Raanny ตั้งแบบ host-only (ไม่ใส่ domain) · คุกกี้เข้าสู่ระบบของ Bisedd เป็น host-only ของ app.bisedd.com
 - ส่งรหัสพาร์ทเนอร์เข้า Bisedd ทางพารามิเตอร์ในลิงก์ (เช่น `app.bisedd.com/login?ref=<รหัส>&utm_source=raanny`) ให้ Bisedd บันทึกเอง ไม่ใช้คุกกี้ข้าม subdomain
 - raanny.bisedd.com กับ app.bisedd.com เป็น same-site: ห้ามแสดง HTML ที่ผู้ใช้เขียนเอง ตั้ง CSP เข้ม ไม่ฝังสคริปต์ภายนอกที่ไม่จำเป็น
@@ -50,9 +50,10 @@
   3. การจ่ายค่าคอมและภาษี: RREVX เป็นผู้จ่าย · หัก ณ ที่จ่าย (บุคคลธรรมดา ม.40(2)/ม.50(1) ภ.ง.ด.1, นิติบุคคล ภ.ง.ด.53, ต่างประเทศ ม.70 ภ.ง.ด.54) และ 50 ทวิ — เสนอให้ใช้ระบบค่าใช้จ่าย/50 ทวิ ที่มีใน Bisedd (องค์กร RREVX) ผ่าน API แทนการเขียนใหม่ · ผู้ทำบัญชียืนยันอัตรา
 - สรุปกฎหมาย (ยังไม่ใช่ความเห็นนักกฎหมาย): ขายตรงฯ ม.19 · ตลาดแบบตรง (สคบ.) · พ.ร.บ.คุ้มครองผู้บริโภค · PDPA · พ.ร.บ.ระบบการชำระเงิน · พ.ร.ก.สินทรัพย์ดิจิทัล · เครื่องหมายการค้า ม.7 (คำบรรยายสินค้าจดยาก จดคู่โลโก้) · MOU สคบ. คุมรีวิวอินฟลูเอนเซอร์ 10 ก.ย. 2569 — ตารางเต็มในเอกสารแผน
 - หน้าติดตามงานทุกแชท: https://claude.ai/artifact/38DSNke8yvnGcQETHjHJUA (chat id `brand`, id รายการ `brand-<nn>`)
-- Stack ที่แนะนำ (เหมือน Bisedd เพื่อใช้วิธีเดิม): pnpm, Next.js App Router บน Cloudflare Workers (OpenNext), Supabase (Postgres + RLS + pg_cron), migrations เป็น source of truth + SQL tests
+- Stack (4 พ.ย.): pnpm, Next.js App Router บน Cloudflare Workers (OpenNext) + Worker TypeScript เปล่า `raanny-api`, D1 + R2 + Cron Triggers, migrations ใน `migrations/` + test บน D1 ของ Miniflare 4 — ไม่มี Supabase
 
 ## 6) วิธีที่ใช้ได้ / ใช้ไม่ได้ (จากแชท bisedd-backend)
+- 4 พ.ย.: แชทนี้เปิด developers.cloudflare.com / supabase.com ไม่ได้ (DNS ถูกบล็อก) → ดูเอกสาร Supabase ผ่าน `search_docs`, Cloudflare ผ่าน WebSearch · Claude Docs export ส่งกลับ inline เมื่อไฟล์เล็ก (ใช้ไม่ได้กับ shell) · Miniflare 5.x alpha ที่มากับ wrangler 4.149 เปลี่ยน API ตัวเลือก → test ใช้ miniflare 4.20260730.0
 - proxy ของแชทบล็อก `*.supabase.co`, `bisedd.com`, การตรวจโดเมน (RDAP) และบางเว็บ เช่น legardy.com
-- GitHub ผ่าน GitHub MCP (ไม่มี `gh`) · Supabase ผ่าน Supabase MCP · apply_migration ที่มีคำว่า drop (แม้ในคอมเมนต์) จะถูกยกเลิก
+- GitHub ผ่าน GitHub MCP (ไม่มี `gh`) · Supabase ผ่าน Supabase MCP · apply_migration ที่มีคำว่า drop (แม้ในคอมเมนต์) จะถูกยกเลิก (ไม่เกี่ยวกับ Raanny แล้ว)
 - คำนวณเงินด้วยสตางค์จำนวนเต็ม: ช่วงค่าคอม `[[0,500],[250000,1000],[500000,1500],[750000,2000],[1000000,2500]]` (สตางค์, basis points) ขั้นต่ำ 100000 สตางค์ · ตรวจแล้ว: 2,490 → 124.50 (ทั้งยอด/ตามช่วง), 6,990 → 1,048.50 / 673.50, 9,999 → 1,999.80 / 1,249.80, 10,000 → 2,500 / 1,250, 20,000 → 5,000 / 3,750

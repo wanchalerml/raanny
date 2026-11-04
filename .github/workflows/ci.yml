@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   app:
-    name: Lint, typecheck, unit tests, Workers bundle
+    name: Lint, typecheck, tests (D1 in Miniflare), Workers bundles
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -32,26 +32,5 @@ jobs:
       # OpenNext runs `next build` itself first.
       - name: Next.js build + Cloudflare Workers bundle (OpenNext)
         run: pnpm --filter @raanny/web run build:cf
-
-  database:
-    name: Migrations on Supabase + SQL tests
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
-        with:
-          version: 2.120.0
-      - name: Start local Supabase database (applies all migrations)
-        run: supabase db start
-      - name: Lint schema
-        run: supabase db lint --level warning --fail-on warning
-      - name: SQL tests
-        run: |
-          out=$(test/run_tests_supabase.sh)
-          echo "$out"
-          ! echo "$out" | grep -qE "ERROR|FAIL"
-          echo "$out" | grep -q "ALL_FOUNDATION_PASSED"
-      - name: Stop
-        if: always()
-        run: supabase stop --no-backup
+      - name: Worker sizes against the Workers Free limit
+        run: pnpm check:bundle

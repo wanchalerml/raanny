@@ -4,10 +4,12 @@
 
 - สเปก: `docs/SPEC.md` · กติกาและคำสั่ง: `CLAUDE.md` · milestone: `docs/milestones/`
 - เริ่มต้น: `pnpm install` แล้ว `pnpm dev` (http://localhost:3000)
-- ทดสอบ: `pnpm lint && pnpm typecheck && pnpm test && pnpm test:db`
+- ทดสอบ: `pnpm lint && pnpm typecheck && pnpm test` (รวม test D1)
 
 ## Deploy (ต้องให้ Kelvin อนุมัติทุกครั้ง)
 
-เว็บ `apps/web` เป็น Cloudflare Worker `raanny-web` (OpenNext) ที่ custom domain `raanny.bisedd.com` ใน zone bisedd.com
-ตั้ง Cloudflare Workers Builds ให้ build จาก GitHub: root `apps/web`, build `pnpm run build:cf`, deploy `pnpm run deploy:cf`
-ฐานข้อมูลเป็น Supabase project ของ Raanny เอง (ไม่ใช่ project ของ Bisedd)
+ทั้งหมดอยู่บน Cloudflare แผนฟรี (บัญชีเดียวกับ Bisedd) — `docs/SPEC-D1.md`
+- เว็บ `apps/web` = Worker `raanny-web` (OpenNext) custom domain `raanny.bisedd.com` · Workers Builds: root `apps/web`, build `pnpm run build:cf`, deploy `pnpm run deploy:cf`
+- API `apps/api` = Worker `raanny-api` route `raanny.bisedd.com/api/*` · Workers Builds: root `apps/api`, deploy `pnpm run deploy`
+- ฐานข้อมูล D1 `raanny` (ใส่ `database_id` ใน `wrangler.jsonc` ทั้งสอง Worker) · migration: `wrangler d1 migrations apply raanny --remote` (ใน `apps/api`)
+- ไฟล์ R2 `raanny-files` (ส่วนตัว)

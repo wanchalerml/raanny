@@ -1,6 +1,7 @@
 {
   // Raanny web app on Cloudflare Workers (OpenNext adapter). Separate Worker from Bisedd (bisedd-web).
   // Deploy only after Kelvin approves (custom domain raanny.bisedd.com lives in the bisedd.com zone, brand-04).
+  // /api/* on the same host is routed to the raanny-api Worker (apps/api).
   //   root directory: apps/web
   //   build command:  pnpm run build:cf
   //   deploy command: pnpm run deploy:cf
@@ -18,6 +19,12 @@
     { "binding": "WORKER_SELF_REFERENCE", "service": "raanny-web" }
   ],
   "routes": [{ "pattern": "raanny.bisedd.com", "custom_domain": true }],
+  // Same D1 database and R2 bucket as raanny-api (docs/SPEC-D1.md). Only packages/db queries them (FR-R54a).
+  // database_id comes from Kelvin after he creates the D1 database (brand-03).
+  "d1_databases": [
+    { "binding": "DB", "database_name": "raanny", "database_id": "00000000-0000-0000-0000-000000000000" }
+  ],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "raanny-files" }],
   "vars": {
     // Public values only. Secrets never go here.
     "APP_URL": "https://raanny.bisedd.com"

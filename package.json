@@ -8,10 +8,9 @@
   "scripts": {
     "dev": "pnpm --filter @raanny/web dev",
     "build": "pnpm -r build",
-    "lint": "pnpm -r lint",
+    "lint": "pnpm -r lint && node scripts/check-db-access.mjs",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "test:db": "test/run_tests.sh",
-    "test:db:supabase": "supabase db reset && test/run_tests_supabase.sh"
+    "check:bundle": "pnpm --filter @raanny/api exec wrangler deploy --dry-run --outdir dist && node scripts/check-bundle-size.mjs apps/api/dist raanny-api && pnpm --filter @raanny/web exec wrangler deploy --dry-run --outdir .wrangler/dry && node scripts/check-bundle-size.mjs apps/web/.wrangler/dry raanny-web"
   }
 }

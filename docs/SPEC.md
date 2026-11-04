@@ -1,4 +1,5 @@
 <!-- ส่งออกจาก Claude Doc https://claude.ai/artifact/XXJLrd5ym4Ldof4zqUuCFT (rev 27, 4 พ.ย. 2569) · Kelvin อนุมัติ 3 พ.ย. 2569
+     **4 พ.ย. 2569: ย้ายไป Cloudflare ฟรีทั้งหมด — ข้อที่ docs/SPEC-D1.md แก้ ให้ยึดไฟล์นั้น (Supabase/RLS/pg_cron ในไฟล์นี้ไม่ใช้แล้ว)**
      ไฟล์นี้เป็นแหล่งจริงใน repo · แก้สเปกเมื่อไหร่ ให้แก้ทั้ง Claude Doc และไฟล์นี้ (ข้อที่เปลี่ยนใส่วันที่) -->
 
 # สเปก Raanny (ร้านนี้): แพลตฟอร์มพาร์ทเนอร์ ให้บริการโดย Bisedd

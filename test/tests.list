@@ -1,2 +1,0 @@
-# SQL test files, in order. Both runners read this list.
-TESTS=(test_foundation.sql)
