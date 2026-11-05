@@ -18,7 +18,7 @@ export default async function ReviewPage() {
     <main className="mx-auto max-w-3xl px-4 py-10">
       <p className="text-sm"><Link href="/admin" className="underline">← เจ้าหน้าที่</Link></p>
       <h1 className="mt-2 text-2xl font-bold">คิวตรวจยืนยันตัวตน / บัญชีธนาคาร</h1>
-      <p className="mt-1 text-sm text-slate-600">เทียบชื่อและเลขกับเอกสาร · ชื่อบัญชีต้องตรงกับชื่อที่ยืนยันแล้ว · หนังสือรับรองไม่เกิน 6 เดือน · ทุกการเปิดเอกสารถูกบันทึก</p>
+      <p className="mt-1 text-sm text-slate-600">เทียบชื่อและเลขกับเอกสาร · ชื่อบัญชีต้องตรงกับชื่อที่ยืนยันแล้ว (ไม่ต้องมีรูปหน้าสมุด — Kelvin 5 พ.ย.) · หนังสือรับรองไม่เกิน 6 เดือน · ทุกการเปิดเอกสารถูกบันทึก</p>
       {items.length === 0 && <p className="mt-6 rounded-lg bg-slate-50 p-4 text-slate-600">ไม่มีรายการรอตรวจ</p>}
       <div className="mt-6 flex flex-col gap-4">
         {items.map((i) => (

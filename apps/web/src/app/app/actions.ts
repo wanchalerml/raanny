@@ -130,7 +130,7 @@ export async function submitBankAction(_: FormState, form: FormData): Promise<Fo
   const env = await getEnv();
   try {
     await submitBankAccount(env.DB, actor, {
-      bankCode: str(form, "bankCode"), accountNo: str(form, "accountNo"), accountName: str(form, "accountName"), bookFileId: str(form, "book"),
+      bankCode: str(form, "bankCode"), accountNo: str(form, "accountNo"), accountName: str(form, "accountName"), bookFileId: str(form, "book") || null,
     }, verificationSecrets(env));
     revalidatePath("/app/verify");
     return { ok: "ส่งแล้ว ทีมงานจะตรวจและแจ้งผลในหน้านี้" };

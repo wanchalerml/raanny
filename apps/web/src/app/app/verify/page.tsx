@@ -110,7 +110,6 @@ export default async function VerifyPage() {
               <input name="accountNo" required inputMode="numeric" maxLength={20} autoComplete="off" className={`${input} font-mono`} /></label>
             <label className="flex flex-col gap-1"><span className="text-sm font-medium">ชื่อบัญชี (ต้องตรงกับชื่อในข้อ 1)</span>
               <input name="accountName" required maxLength={200} className={input} /></label>
-            <FileUpload name="book" purpose="bank_book" label="รูปหน้าสมุดบัญชี" />
           </ActionForm>
           </Editable>
         )}
