@@ -23,7 +23,7 @@
 - ตัดสินแล้ว: คิดค่าคอม**ทั้งยอด** · ยอดไม่ถึง 1,000 ยกไปรวม**ภายใน 30 วัน นับทีละยอด** · **รวมยอดซื้อส่วนตัว** · พักจ่าย ≥ 10,000 บาท และ ≥ 5 เท่าค่าเฉลี่ย 30 วัน (Q-R3-1 รอว่าเฉลี่ยของอะไร) · Google เท่านั้น · กติกาการจ่ายเป็นของ Raanny (หัวข้อ 4)
 
 ## 3) งานค้าง / รอ Kelvin
-- **brand-28 M1 ฐานหลายโปรแกรม (หลัง M0) → หัวข้อ 7 ท้ายไฟล์** (Kelvin อนุมัติแผน Raanny เครือข่ายนักการตลาด 6 พ.ย. https://claude.ai/artifact/VNsTTh5iDZ9RFfpdBbdkWo)
+- **brand-30 M1 ฐานหลายโปรแกรม (หลัง M0) → หัวข้อ 7 ท้ายไฟล์** (Kelvin อนุมัติแผน Raanny เครือข่ายนักการตลาด 6 พ.ย. https://claude.ai/artifact/VNsTTh5iDZ9RFfpdBbdkWo)
 - หน้างานค้าง https://claude.ai/artifact/38DSNke8yvnGcQETHjHJUA (`chat == "brand"`) · แผนงาน https://claude.ai/artifact/1vwRdNWazsQyHfFAKvvD5q doc `brand-raanly`
 - **ขั้นถัดไปของแต่ละ milestone:**
   - brand-25 R4 ส่วน 1: Kelvin ส่งเอกสารจริงที่ `/app/verify` → อนุมัติที่ `/admin/review` (ทดสอบอัปโหลด R2 จริงครั้งแรก)
@@ -78,12 +78,12 @@
 
 ## 7) M1 ฐานหลายโปรแกรม — คำสั่งสำหรับแชท Raanny dev (Kelvin อนุมัติแผน 6 พ.ย. 2569 02:09 · KOOL เขียน)
 
-แผนเต็ม (Kelvin อนุมัติ): https://claude.ai/artifact/VNsTTh5iDZ9RFfpdBbdkWo · แผนงานเลขา doc `raanny-network` · งานค้าง secretary-60 / brand-28
+แผนเต็ม (Kelvin อนุมัติ): https://claude.ai/artifact/VNsTTh5iDZ9RFfpdBbdkWo · แผนงานเลขา doc `raanny-network` · งานค้าง secretary-60 / brand-30
 **เริ่มได้เมื่อ M0 จบ** (brand-26 รอบจ่ายแรกโอนจริง + 50 ทวิ) — ห้ามแตะ `ledger_entries`/รอบจ่ายระหว่างรอบจ่ายแรกยังไม่ปิด · ทำบน branch `m1-programs` รอ Kelvin merge · apply migration บน prod ต้องขอ Kelvin ตามกติกาเดิม
 
 เป้าหมาย: Raanny รองรับหลาย "โปรแกรม" (ผู้ขาย) ในระบบเดียว โดย Bisedd เป็นโปรแกรมที่ 1 และทุกอย่างที่ทำงานอยู่ตอนนี้ต้องทำงานเหมือนเดิมหลัง migrate
 
-1. **Migration `0009_programs.sql`** (STRICT ทุกตาราง · เงินสตางค์ · เวลา ms UTC)
+1. **Migration `00NN_programs.sql`** (เลขต่อจาก migration ล่าสุดใน repo — 0009 ถูกใช้โดย brand-29 แล้ว) (STRICT ทุกตาราง · เงินสตางค์ · เวลา ms UTC)
    - `programs` — `id TEXT PK` (slug เช่น `bisedd`, `cars-tokens`, `cars-rental`, `delivery`, `tsf-stars`, `tsf-sponsor`, `dinotrak`, `platform-build`, ภายนอก = `ext-<slug>`), `name`, `owner_kind` (`internal`|`external`), `merchant_id` (NULL = ภายใน; ภายนอกชี้ `merchants` ใน M4), `landing_url` (ปลายทางที่ลิงก์ส่งไป รองรับ `{code}` `{rclk}` `{campaign}`), `source_kind` (`bisedd_webhook`|`webhook`|`manual`), `rule_json` (ดูข้อ 3), `attribution_days` (ค่าเริ่ม 30; platform-build 90), `bind_months` (NULL = ไม่จำกัด), `hold_days` (วันพักก่อนจ่าย ค่าเริ่ม 0; ภายนอกใช้ 14), `cap_json` (เพดานต่อคน/เดือน ถ้ามี), `terms_version`, `status` (`draft`|`active`|`paused`), `created_at`, `updated_at`
    - `program_enrollments` — `(partner_id, program_id)` PK, `status` (`pending`|`approved`|`rejected`|`suspended`), `accepted_terms_version`, `accepted_at`, `approved_by`, `created_at` · โปรแกรมภายในอนุมัติอัตโนมัติเมื่อพาร์ทเนอร์ `verified` และกดยอมรับข้อความของโปรแกรม
    - เพิ่มคอลัมน์ `program_id TEXT NOT NULL DEFAULT 'bisedd'` ใน `sales` (หรือตารางยอดที่ใช้อยู่), `ledger_entries`, `clicks`, `links` (ลิงก์หนึ่งเส้น = หนึ่งโปรแกรม) · index ตาม (partner_id, program_id, day)
