@@ -14,6 +14,8 @@
 - **R2 เชื่อม Bisedd (5 พ.ย., Kelvin "ทำงานค้างต่อ"): ขึ้นจริงแล้ว** (Kelvin apply 0003 ผ่าน Console + merge main `535f7f1`, Workers Builds deploy ทั้งสองตัว) · IC-02 `GET /api/v1/codes/<รหัส>`, IC-03 `POST /api/v1/bisedd/events` + inbox cron */5, IC-04 ตรวจทาน 00:10 · `/app/stats`, `/app/customers`, การ์ดใน `/admin` · test 64/64 รวม e2e ปลอม (เกณฑ์ผ่าน R2) · เหลือ Runtime Secret 3 ตัวของ raanny-api + ทดสอบร่วมกับ Bisedd (`docs/milestones/R2.md`, brand-20)
 - **R2 ทดสอบร่วมถูกข้าม (Kelvin 5 พ.ย. "ข้ามขั้นทดสอบ ทำงานค้างต่อ")** · Bisedd: `partner_config.enabled` + `include_test` = true (แชท bisedd-backend) · Raanny: `count_test_sales` = true · **ยังเปิดอยู่ทั้งสองฝั่ง** ควรปิดก่อน merge R3 ถ้าไม่ทดสอบแล้ว
 - **R3 ค่าคอม (5 พ.ย.): โค้ดเสร็จบน branch `r3-commission` (ยังไม่ merge)** · `packages/commission-core` + migration **0004** (ยังไม่ apply) · ปิดยอดเที่ยงคืนใน cron ของ raanny-api · test 86/86 ตัวอย่างสเปกครบ · รอ Kelvin: apply 0004 ผ่าน Console → merge (brand-23) · `docs/milestones/R3.md` บน branch
+- **R3 Kelvin อนุมัติ 5 พ.ย. ("อนุมัติและ ทำงานค้างต่อได้เลย")** · รอ Kelvin วาง SQL `0004` + ปิด `count_test_sales` ใน D1 Console แล้วพิมพ์ #apply0004แล้ว → แชท merge `r3-commission` · แจ้งแชท bisedd-backend แล้วว่าปิด `include_test` ได้เมื่อ Kelvin ยืนยันที่นั่น
+- **R4 ส่วน 1 ยืนยันตัวตน + บัญชีธนาคาร (5 พ.ย.): โค้ดเสร็จบน branch `r4-verify` (ต่อจาก r3-commission)** · migration **0005** · `/app/verify`, `/admin/review`, ไฟล์ R2 ผ่าน raanny-api · test 96/96 · ขึ้นจริงต้องมี Runtime Secret `RAANNY_DATA_KEY` + `RAANNY_TAXID_HMAC_KEY` ของ raanny-web (brand-25) · ส่วน 2 (รอบจ่าย IC-05/06) รอ Q6/Q8 (brand-13, 14) + ตกลงรูปแบบกับ B2 · `docs/milestones/R4.md` บน branch
 - **สเปกอนุมัติแล้ว** (Kelvin 3 พ.ย.): `docs/SPEC.md` = ส่งออกจาก Claude Doc https://claude.ai/artifact/XXJLrd5ym4Ldof4zqUuCFT (FR-R01–R56, IC-01–IC-11, R0–R6)
 - **สัญญาเชื่อมต่อส่งแชท bisedd-backend แล้ว** (send_message 3 พ.ย.) — ฝั่ง Bisedd merge แล้ว wanchalerml/bisedd#150 (0086, ปิดด้วย flag `partner_config.enabled`)
 - **4 พ.ย.: ย้ายไป Cloudflare ฟรีทั้งหมด** (Supabase แผนฟรีเต็ม 2 project, Kelvin ไม่อัปเกรด) → ฉบับแก้ `docs/SPEC-D1.md` Kelvin อนุมัติ (brand-18) · **R0 ทำใหม่บน D1** (`docs/milestones/R0.md`): ทดสอบในแชทผ่านครบ + CI เขียว (run 41854654244) · ยังไม่มี D1/R2 จริง (database_id ใน wrangler เป็นค่าว่าง 000…) · ยังไม่ deploy
@@ -23,7 +25,7 @@
 
 ## 3) งานค้าง / รอ Kelvin
 - หน้างานค้าง https://claude.ai/artifact/38DSNke8yvnGcQETHjHJUA (`chat == "brand"`, id `brand-01…15`) · แผนงาน https://claude.ai/artifact/1vwRdNWazsQyHfFAKvvD5q doc `brand-raanly`
-- เปิดอยู่: brand-01 เครื่องหมายการค้า Raanny/ร้านนี้ · 02 @raanny โซเชียล · 20 ทดสอบร่วม R2 (ถูกข้าม) · 21–22 คำถาม R2 (Q-R2-1/2) · 23 อนุมัติขึ้น R3 · 24 Q-R3-1 · 06–09 นโยบายค่าคอม · 10 นักกฎหมาย · 11 เพจทางการ · 13 ภาษีค่าคอมซื้อส่วนตัว · 14 พาร์ทเนอร์จด VAT · 15 ค่าธรรมเนียมโอน/ปัดเศษ · Q-D1–Q-D3 (SPEC-D1)
+- เปิดอยู่: brand-01 เครื่องหมายการค้า Raanny/ร้านนี้ · 02 @raanny โซเชียล · 20 ทดสอบร่วม R2 (ถูกข้าม) · 21–22 คำถาม R2 (Q-R2-1/2) · 23 อนุมัติขึ้น R3 · 24 Q-R3-1 · 25 ขึ้น R4 ส่วน 1 (secret 2 ตัว + 0005) · 06–09 นโยบายค่าคอม · 10 นักกฎหมาย · 11 เพจทางการ · 13 ภาษีค่าคอมซื้อส่วนตัว · 14 พาร์ทเนอร์จด VAT · 15 ค่าธรรมเนียมโอน/ปัดเศษ · Q-D1–Q-D3 (SPEC-D1)
 - ปิดแล้ว: brand-19 (salt 5 พ.ย.), brand-05 (ทั้งยอด), brand-12 (นับทีละยอด), brand-16 (repo), brand-17 (HMAC เลขผู้เสียภาษี), brand-18 (อนุมัติฉบับแก้ D1), brand-03 (D1+R2 สร้างแล้ว), brand-04 (Workers Builds + โดเมน)
 
 ## 4) การตัดสินใจของ Kelvin (3 พ.ย. 2569) + กฎห้ามทำ
