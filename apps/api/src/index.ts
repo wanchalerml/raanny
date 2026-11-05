@@ -1,7 +1,7 @@
 // raanny-api Worker (docs/SPEC-D1.md): Bisedd's code lookup (IC-02) and webhooks (IC-03), the nightly comparison
 // with Bisedd (IC-04, FR-R56) and the cron jobs (FR-R60–R62). Every database call goes through @raanny/db.
 import {
-  actorForSession, schemaStatus, applyPricing, bkkDate, createPayoutBatch, dataKeysFromEnv, draftBatchesToPrice, markSynced, PAY_RUN_HOUR_BKK,
+  actorForSession, jobsStatus, schemaStatus, applyPricing, bkkDate, createPayoutBatch, dataKeysFromEnv, draftBatchesToPrice, markSynced, PAY_RUN_HOUR_BKK,
   pendingBiseddSync, recordPriceError, KIT_KINDS, KIT_TYPES, MAX_KIT_BYTES, newKitKey, openKitAsset, recordKitAsset, hasRole, FILE_PURPOSES, FILE_TYPES, getSessionUser, lookupCodeForBisedd, MAX_FILE_BYTES, newFileKey, openFile, recordFile, previousDay, processInboundEvents, queueCloseDays, rateLimit, reconcileDay, recordInboundEvent,
   recordReconcileError, runCloses, sha256Hex, type Actor, type D1Database, type Envelope, envelopeProblem,
 } from "@raanny/db";
@@ -252,7 +252,9 @@ export default {
     if (url.pathname === "/api/healthz" && request.method === "GET") {
       // which migrations really ran (table names only), so a deploy can be checked from outside
       const schema = await schemaStatus(env.DB).catch(() => null);
-      return json({ ok: true, service: "raanny-api", schema });
+      // background jobs: days, statuses and counts only (no partner, no amount)
+      const jobs = schema?.missing.length === 0 ? await jobsStatus(env.DB).catch(() => null) : null;
+      return json({ ok: true, service: "raanny-api", schema, jobs });
     }
     const code = url.pathname.match(/^\/api\/v1\/codes\/([^/]{1,100})$/);
     if (code && request.method === "GET") return codeLookup(request, env, code[1]);
@@ -272,13 +274,27 @@ export default {
   async scheduled(controller: ScheduledController, env: Env): Promise<void> {
     const now = Math.max(Date.now(), controller.scheduledTime);
     const log: Record<string, unknown> = { cron: controller.cron, at: controller.scheduledTime };
+    const errors: Record<string, string> = {};
+    // every step runs even if an earlier one fails (e.g. a table not migrated yet); failures are logged
+    const step = async (name: string, run: () => Promise<unknown>) => {
+      try {
+        log[name] = await run();
+      } catch (e) {
+        errors[name] = String(e).slice(0, 300);
+      }
+    };
     const nightly = controller.cron === "10 17 * * *";
-    if (nightly) log.reconcile = await reconcileYesterday(env, controller.scheduledTime);
-    log.inbox = await processInboundEvents(env.DB, { kind: "system", job: "inbox" }, { now });
     const closer: Actor = { kind: "system", job: "close" };
-    if (nightly) log.queued = await queueCloseDays(env.DB, closer, previousDay(bkkDate(now)), now);
-    log.close = await runCloses(env.DB, closer, { now });
-    log.payouts = await payoutJobs(env, now);
-    console.log(JSON.stringify(log));
+    if (nightly) await step("reconcile", () => reconcileYesterday(env, controller.scheduledTime));
+    await step("inbox", () => processInboundEvents(env.DB, { kind: "system", job: "inbox" }, { now }));
+    if (nightly) await step("queued", () => queueCloseDays(env.DB, closer, previousDay(bkkDate(now)), now));
+    await step("close", () => runCloses(env.DB, closer, { now }));
+    await step("payouts", () => payoutJobs(env, now));
+    if (Object.keys(errors).length) {
+      log.errors = errors;
+      console.error(JSON.stringify(log));
+    } else {
+      console.log(JSON.stringify(log));
+    }
   },
 } satisfies ExportedHandler<Env>;

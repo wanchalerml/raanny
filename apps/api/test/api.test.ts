@@ -61,7 +61,8 @@ describe("raanny-api basics", () => {
   it("answers the health check as JSON that cannot run in a browser", async () => {
     const res = await worker.fetch(new Request("https://raanny.bisedd.com/api/healthz"), env);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, service: "raanny-api", schema: { latest: "0007", missing: [], recorded: null } });
+    expect(await res.json()).toEqual({ ok: true, service: "raanny-api", schema: { latest: "0007", missing: [], recorded: null },
+      jobs: { close: { last_done: null, open_days: 0 }, reconcile: null, inbox: { pending: 0, failed: 0 }, payouts: { open_runs: 0, price_error: false } } });
     expect(res.headers.get("content-type")).toMatch(/^application\/json/);
     expect(res.headers.get("content-security-policy")).toBe("default-src 'none'; frame-ancestors 'none'");
     expect(res.headers.get("set-cookie")).toBeNull();
@@ -326,5 +327,23 @@ describe("ops: /api/healthz reports which migrations really ran", () => {
     await db.prepare(`DROP TABLE payout_items`).run();
     const body = (await (await worker.fetch(new Request("https://raanny.bisedd.com/api/healthz"), env)).json()) as { schema: { latest: string; missing: string[] } };
     expect(body.schema).toMatchObject({ latest: "0005", missing: ["0006:payout_items"] });
+  });
+});
+
+describe("ops: the cron keeps going when one step fails", () => {
+  it("still processes the inbox and closes when the pay-run tables are missing", async () => {
+    await db.prepare(`DROP TABLE payout_items`).run();
+    await db.prepare(`DROP TABLE payout_batches`).run();
+    const e = event("referral.attributed", { customer_ref: CUS, code: "KRUA", via: "code", click_id: null, signed_up_at: iso(now()) });
+    expect((await post(e)).status).toBe(200);
+    const errors: string[] = [];
+    const spy = vi.spyOn(console, "error").mockImplementation((m: string) => { errors.push(m); });
+    await cron("*/5 * * * *", Date.parse("2026-11-11T00:30:00Z"));
+    spy.mockRestore();
+    expect(await db.prepare(`SELECT status FROM inbound_events`).first()).toEqual({ status: "done" });
+    expect(JSON.parse(errors[0]).errors.payouts).toMatch(/payout_batches/);
+    const h = (await (await worker.fetch(new Request("https://raanny.bisedd.com/api/healthz"), env)).json()) as { jobs: unknown; schema: { latest: string } };
+    expect(h.schema.latest).toBe("0005");
+    expect(h.jobs).toBeNull();
   });
 });

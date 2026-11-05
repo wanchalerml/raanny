@@ -32,3 +32,28 @@ export async function schemaStatus(db: D1Database): Promise<SchemaStatus> {
   }
   return { latest, missing, recorded };
 }
+
+export type JobsStatus = {
+  close: { last_done: string | null; open_days: number };
+  reconcile: { day: string; status: string } | null;
+  inbox: { pending: number; failed: number };
+  payouts: { open_runs: number; price_error: boolean };
+};
+
+/** Ops: how the background jobs are doing — days, statuses and counts only (no partner, no amount). */
+export async function jobsStatus(db: D1Database): Promise<JobsStatus> {
+  const [done, open, rec, inbox, runs] = await db.batch<Record<string, unknown>>([
+    db.prepare(`SELECT max(day) AS d FROM close_days WHERE status = 'done'`),
+    db.prepare(`SELECT count(*) AS n FROM close_days WHERE status = 'open'`),
+    db.prepare(`SELECT day, status FROM reconcile_runs ORDER BY at DESC LIMIT 1`),
+    db.prepare(`SELECT sum(status = 'pending') AS pending, sum(status = 'failed') AS failed FROM inbound_events`),
+    db.prepare(`SELECT count(*) AS n, max(price_error IS NOT NULL) AS err FROM payout_batches WHERE status IN ('draft', 'priced', 'approved')`),
+  ]);
+  const r = rec.results[0];
+  return {
+    close: { last_done: (done.results[0]?.d as string | null) ?? null, open_days: Number(open.results[0]?.n ?? 0) },
+    reconcile: r ? { day: String(r.day), status: String(r.status) } : null,
+    inbox: { pending: Number(inbox.results[0]?.pending ?? 0), failed: Number(inbox.results[0]?.failed ?? 0) },
+    payouts: { open_runs: Number(runs.results[0]?.n ?? 0), price_error: Number(runs.results[0]?.err ?? 0) === 1 },
+  };
+}
