@@ -4,6 +4,7 @@ import { DbAuthError, DbInputError, requirePartner, requireRole, type Actor } fr
 import { auditStatement } from "./audit";
 import { resolveCode } from "./codes";
 import { newId } from "./ids";
+import { recordWhtIssued } from "./payouts";
 import { getSetting } from "./settings";
 import { bkkDate } from "./time";
 
@@ -188,7 +189,7 @@ function applyEvent(db: D1Database, actor: Actor, row: InboundRow, now: number):
     case "dispute.updated":
       return applyDispute(db, actor, row, data, now);
     case "payout.wht_issued":
-      return Promise.resolve({ kind: "ignored", result: "payouts arrive with R4" });
+      return applyWhtIssued(db, actor, data, now);
     default:
       return Promise.resolve({ kind: "ignored", result: "unknown event type" });
   }
@@ -408,6 +409,15 @@ async function applyRefund(db: D1Database, actor: Actor, row: InboundRow, d: Rec
         { event_id: row.event_id, refund_ref: d.refund_ref, sale_id: sale.id, partner_id: sale.partner_id, amount_satang: d.amount_ex_vat_satang, kind: d.kind, clawback_satang: clawback }, now),
     ],
   };
+}
+
+// R4: Bisedd issued the 50 ทวิ for a paid payout line (IC-06 → payout.wht_issued).
+async function applyWhtIssued(db: D1Database, actor: Actor, d: Record<string, unknown>, now: number): Promise<Outcome> {
+  const issued = parseTime(d.issued_at);
+  if (typeof d.item_id !== "string" || typeof d.cert_no !== "string" || issued === null) return { kind: "failed", result: "invalid payout.wht_issued data" };
+  return (await recordWhtIssued(db, actor, d, issued, now))
+    ? { kind: "done", result: `50 ทวิ ${d.cert_no.slice(0, 64)}`, statements: [] }
+    : { kind: "ignored", result: "no paid payout line with this item_id" };
 }
 
 async function applyDispute(db: D1Database, actor: Actor, row: InboundRow, d: Record<string, unknown>, now: number): Promise<Outcome> {

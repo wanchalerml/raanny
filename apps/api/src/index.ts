@@ -1,7 +1,8 @@
 // raanny-api Worker (docs/SPEC-D1.md): Bisedd's code lookup (IC-02) and webhooks (IC-03), the nightly comparison
 // with Bisedd (IC-04, FR-R56) and the cron jobs (FR-R60–R62). Every database call goes through @raanny/db.
 import {
-  actorForSession, bkkDate, FILE_PURPOSES, FILE_TYPES, getSessionUser, lookupCodeForBisedd, MAX_FILE_BYTES, newFileKey, openFile, recordFile, previousDay, processInboundEvents, queueCloseDays, rateLimit, reconcileDay, recordInboundEvent,
+  actorForSession, applyPricing, bkkDate, createPayoutBatch, dataKeysFromEnv, draftBatchesToPrice, markSynced, PAY_RUN_HOUR_BKK,
+  pendingBiseddSync, recordPriceError, FILE_PURPOSES, FILE_TYPES, getSessionUser, lookupCodeForBisedd, MAX_FILE_BYTES, newFileKey, openFile, recordFile, previousDay, processInboundEvents, queueCloseDays, rateLimit, reconcileDay, recordInboundEvent,
   recordReconcileError, runCloses, sha256Hex, type Actor, type D1Database, type Envelope, envelopeProblem,
 } from "@raanny/db";
 import { safeEqual, verifySignature } from "./signature";
@@ -18,6 +19,8 @@ export interface Env {
   /** The previous lookup key, accepted while Bisedd switches to the new one. */
   RAANNY_LOOKUP_KEY_PREVIOUS?: string;
   BISEDD_PARTNER_API_KEY?: string;
+  /** FR-R64: decrypts the payee's tax ID for IC-05 (same value as raanny-web's) */
+  RAANNY_DATA_KEY?: string;
 }
 
 const JSON_HEADERS: Record<string, string> = {
@@ -165,6 +168,46 @@ export async function reconcileYesterday(env: Env, at: number): Promise<unknown>
   }
 }
 
+/** IC-05 / IC-06 with Bisedd (R4): price draft runs, then tell Bisedd about transfers and voids. */
+export async function payoutJobs(env: Env, now: number): Promise<Record<string, unknown>> {
+  const actor: Actor = { kind: "system", job: "payouts" };
+  const out: Record<string, unknown> = {};
+  const bkkHour = new Date(now + 7 * 3_600_000).getUTCHours();
+  if (bkkHour >= PAY_RUN_HOUR_BKK) out.made = await createPayoutBatch(env.DB, actor, bkkDate(now), now);
+  const keys = dataKeysFromEnv(env);
+  if (!env.BISEDD_API_URL || !env.BISEDD_PARTNER_API_KEY || !keys) return { ...out, bisedd: "not_configured" };
+  const headers = { authorization: `Bearer ${env.BISEDD_PARTNER_API_KEY}`, "content-type": "application/json", accept: "application/json" };
+  const priced: string[] = [];
+  for (const req of await draftBatchesToPrice(env.DB, actor, keys)) {
+    try {
+      const res = await fetch(`${env.BISEDD_API_URL}/partner/v1/payouts`, {
+        method: "POST", headers: { ...headers, "idempotency-key": req.batch_id }, body: JSON.stringify(req), signal: AbortSignal.timeout(15_000),
+      });
+      if (!res.ok) throw new Error(`Bisedd payouts ${res.status}`);
+      const problem = await applyPricing(env.DB, actor, req, await res.json(), now);
+      priced.push(problem ? `${req.batch_id}: ${problem}` : req.batch_id);
+    } catch (e) {
+      await recordPriceError(env.DB, actor, req.batch_id, String(e));
+      priced.push(`${req.batch_id}: ${String(e).slice(0, 100)}`);
+    }
+  }
+  const synced: string[] = [];
+  for (const job of await pendingBiseddSync(env.DB, actor)) {
+    try {
+      const res = await fetch(`${env.BISEDD_API_URL}/partner/v1/payouts/${job.item_id}/${job.action}`, {
+        method: "POST", headers: { ...headers, "idempotency-key": `${job.item_id}:${job.action}` },
+        body: JSON.stringify(job.action === "paid" ? { paid_at: job.paid_at, bank_ref: job.bank_ref, amount_satang: job.amount_satang } : {}),
+        signal: AbortSignal.timeout(15_000),
+      });
+      await markSynced(env.DB, actor, job.item_id, res.ok ? null : `Bisedd ${job.action} ${res.status}`);
+      synced.push(`${job.item_id}:${res.status}`);
+    } catch (e) {
+      await markSynced(env.DB, actor, job.item_id, String(e));
+    }
+  }
+  return { ...out, priced, synced };
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -192,6 +235,7 @@ export default {
     const closer: Actor = { kind: "system", job: "close" };
     if (nightly) log.queued = await queueCloseDays(env.DB, closer, previousDay(bkkDate(now)), now);
     log.close = await runCloses(env.DB, closer, { now });
+    log.payouts = await payoutJobs(env, now);
     console.log(JSON.stringify(log));
   },
 } satisfies ExportedHandler<Env>;

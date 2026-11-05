@@ -16,6 +16,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
             <Link href="/app/links" className="hover:underline">ลิงก์และ QR</Link>
             <Link href="/app/stats" className="hover:underline">สถิติ</Link>
             <Link href="/app/customers" className="hover:underline">ลูกค้า</Link>
+            <Link href="/app/earnings" className="hover:underline">ค่าคอมและการโอน</Link>
             <Link href="/app/verify" className="hover:underline">ยืนยันตัวตน</Link>
             <Link href="/app/profile" className="hover:underline">โปรไฟล์</Link>
           </nav>

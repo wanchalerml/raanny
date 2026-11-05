@@ -260,7 +260,7 @@ export async function myCommission(db: D1Database, actor: Actor, now: number = D
 export type CommissionOverview = {
   open_days: string[];
   last_done: { day: string; partners: number; done_at: number | null } | null;
-  held: { partner_id: string; display_name: string; close_date: string; pool_satang: number; commission_satang: number; held_reason: string }[];
+  held: { id: string; partner_id: string; display_name: string; close_date: string; pool_satang: number; commission_satang: number; held_reason: string }[];
   owed_satang: number;
 };
 
@@ -269,7 +269,7 @@ export async function commissionOverview(db: D1Database, actor: Actor): Promise<
   const [open, done, held, owed] = await db.batch<Record<string, unknown>>([
     db.prepare(`SELECT day FROM close_days WHERE status = 'open' ORDER BY day LIMIT 10`),
     db.prepare(`SELECT day, partners, done_at FROM close_days WHERE status = 'done' ORDER BY day DESC LIMIT 1`),
-    db.prepare(`SELECT r.partner_id, p.display_name, r.close_date, r.pool_satang, r.commission_satang, r.held_reason
+    db.prepare(`SELECT r.id, r.partner_id, p.display_name, r.close_date, r.pool_satang, r.commission_satang, r.held_reason
                 FROM commission_runs r JOIN partners p ON p.id = r.partner_id
                 WHERE r.held_reason IS NOT NULL AND r.released_at IS NULL ORDER BY r.close_date DESC LIMIT 50`),
     db.prepare(`SELECT coalesce(sum(amount_satang), 0) AS n FROM ledger_entries`),

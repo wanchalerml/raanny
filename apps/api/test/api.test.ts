@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  createPartner, createSession, myCommission, myCustomers, myFunnel, recordClick, setPrimaryCode, setSetting, upsertUser, type Actor,
+  approveBatch, createPartner, createSession, markItemPaid, myCommission, newFileKey, payoutRuns, recordFile, reviewSubmission,
+  submitBankAccount, submitKyc, myCustomers, myFunnel, recordClick, setPrimaryCode, setSetting, upsertUser, type Actor,
 } from "@raanny/db";
 import { freshDb } from "../../../packages/db/test/d1";
-import worker, { type Env } from "../src/index";
+import worker, { payoutJobs, type Env } from "../src/index";
 import { hmacSha256Hex, parseSignatureHeader, verifySignature } from "../src/signature";
 
 const SECRET = "whsec_test_0123456789abcdef";
@@ -273,5 +274,49 @@ describe("FR-R63 document files through raanny-api", () => {
     const { token: tr } = await createSession(db, { userId: ru, kind: "staff", method: "google" });
     expect((await get(tr, id)).status).toBe(200);
     expect(await db.prepare(`SELECT count(*) AS n FROM audit_log WHERE action = 'file.view'`).first()).toEqual({ n: 2 });
+  });
+});
+
+describe("R4 pay run in the cron: IC-05 pricing and IC-06 paid (fake Bisedd)", () => {
+  it("makes the run after 06:00 Bangkok, prices it with Bisedd, and reports the transfer", async () => {
+    const KEY = btoa(String.fromCharCode(...Array.from({ length: 32 }, (_, i) => i + 7)));
+    env.RAANNY_DATA_KEY = KEY;
+    const secrets = { dataKeys: { current: 1, keys: { 1: KEY } }, taxIdHmacKey: "hmac-test-key-0123456789abcdef0123456789" };
+    const p = await partner("a", "AAAA");
+    const file = async (purpose: string) => { const f = newFileKey(p.partnerId); await recordFile(db, p, { ...f, purpose, contentType: "image/png", sizeBytes: 5 }); return f.id; };
+    const staff = { kind: "staff" as const, userId: "u-admin", email: "admin@example.test", roles: ["admin" as const] };
+    const kyc = await submitKyc(db, p, { legalName: "สมชาย ใจดี", taxId: "1101700207030", address: "99/1 ถนนสุขุมวิท กรุงเทพฯ 10110", fileIds: [await file("id_card"), await file("selfie")] }, secrets);
+    const bank = await submitBankAccount(db, p, { bankCode: "014", accountNo: "1112223334", accountName: "สมชาย ใจดี", bookFileId: await file("bank_book") }, secrets);
+    await reviewSubmission(db, staff, { kind: "kyc", id: kyc, approve: true });
+    await reviewSubmission(db, staff, { kind: "bank", id: bank, approve: true });
+    await db.prepare(`INSERT INTO ledger_entries (id, partner_id, kind, amount_satang, entry_date, ref_table, ref_id, created_at) VALUES ('le1', ?, 'commission', 50000, '2026-11-10', 'commission_runs', 'cr1', 0)`).bind(p.partnerId).run();
+
+    const calls: { url: string; body: string; key: string | null }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+      const h = init.headers as Record<string, string>;
+      calls.push({ url, body: String(init.body), key: h["idempotency-key"] ?? null });
+      if (url.endsWith("/partner/v1/payouts")) {
+        const req = JSON.parse(String(init.body)) as { items: { item_id: string; gross_satang: number }[] };
+        return new Response(JSON.stringify({ items: req.items.map((i) => ({ item_id: i.item_id, expense_ref: "EX2611-0001", wht_rate_bp: 300, wht_satang: 1500, vat_satang: 0, net_satang: i.gross_satang - 1500 })) }), { status: 201 });
+      }
+      return new Response("{}", { status: 200 });
+    }));
+    const morning = Date.parse("2026-11-11T00:30:00Z"); // 07:30 Bangkok
+    const before = await payoutJobs(env, Date.parse("2026-11-10T22:00:00Z")); // 05:00 Bangkok: too early
+    expect(before.made).toBeUndefined();
+    await payoutJobs(env, morning);
+    expect(calls[0].url).toBe("https://api.bisedd.test/partner/v1/payouts");
+    const sent = JSON.parse(calls[0].body);
+    expect(sent.pay_date).toBe("2026-11-11");
+    expect(calls[0].key).toBe(sent.batch_id);
+    expect(sent.items[0]).toMatchObject({ gross_satang: 50000, payee: { type: "individual", legal_name: "สมชาย ใจดี", tax_id: "1101700207030", branch_code: null, vat_registered: false } });
+    const [run] = await payoutRuns(db, staff);
+    expect(run).toMatchObject({ status: "priced", wht_satang: 1500, net_satang: 48500 });
+    await approveBatch(db, { ...staff, userId: "someone-else" }, run.id, 48500);
+    await markItemPaid(db, staff, run.items[0].id, { bankRef: "SCB-REF-1" });
+    await payoutJobs(env, morning + 300_000);
+    const paid = calls.find((c) => c.url.endsWith(`/partner/v1/payouts/${run.items[0].id}/paid`));
+    expect(JSON.parse(paid!.body)).toMatchObject({ bank_ref: "SCB-REF-1", amount_satang: 48500 });
+    expect((await payoutRuns(db, staff))[0].items[0].sync_error).toBeNull();
   });
 });

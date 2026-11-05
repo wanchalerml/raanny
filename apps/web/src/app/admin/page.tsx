@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { biseddLinkStatus, commissionOverview, getSetting, hasRole } from "@raanny/db";
 import { baht } from "@/lib/stats";
+import { ActionForm } from "@/components/action-form";
+import { releaseAction } from "./actions";
 import { getEnv } from "@/lib/server/env";
 import { requireViewer } from "@/lib/server/session";
 
@@ -23,6 +25,7 @@ export default async function AdminHome() {
       <h1 className="text-2xl font-bold">เจ้าหน้าที่ Raanny</h1>
       <p className="mt-2 text-slate-700">{actor.email} · บทบาท: {actor.roles.join(", ")}</p>
       {hasRole(actor, "reviewer") && <p className="mt-4"><a href="/admin/review" className="underline">คิวตรวจยืนยันตัวตน / บัญชีธนาคาร</a></p>}
+      {(hasRole(actor, "reviewer") || hasRole(actor, "payout_approver")) && <p className="mt-2"><a href="/admin/payouts" className="underline">รอบจ่ายค่าคอม</a></p>}
       <p className="mt-4 text-slate-700">การรับสมัครพาร์ทเนอร์: <span className="font-mono">{signup}</span> · นับยอดซื้อโหมดทดสอบ: <span className="font-mono">{String(testSales ?? false)}</span></p>
 
       {link && (
@@ -72,19 +75,25 @@ export default async function AdminHome() {
           </p>
           {money.held.length > 0 && (
             <table className="w-full text-sm">
-              <thead className="text-left text-slate-600"><tr><th className={td}>วันปิดยอด</th><th className={td}>พาร์ทเนอร์</th><th className={`${td} text-right`}>ยอด</th><th className={`${td} text-right`}>ค่าคอม</th><th className={td}>เหตุที่พัก (FR-R27)</th></tr></thead>
+              <thead className="text-left text-slate-600"><tr><th className={td}>วันปิดยอด</th><th className={td}>พาร์ทเนอร์</th><th className={`${td} text-right`}>ยอด</th><th className={`${td} text-right`}>ค่าคอม</th><th className={td}>เหตุที่พัก (FR-R27)</th><th className={td}></th></tr></thead>
               <tbody>
                 {money.held.map((h) => (
                   <tr key={`${h.partner_id}-${h.close_date}`} className="bg-amber-50">
                     <td className={td}>{h.close_date}</td><td className={td}>{h.display_name}</td>
                     <td className={`${td} text-right tabular-nums`}>{baht(h.pool_satang)}</td><td className={`${td} text-right tabular-nums`}>{baht(h.commission_satang)}</td>
                     <td className={td}>{h.held_reason.split(",").map((r) => ({ large: "ยอดสูงผิดปกติ", first: "ค่าคอมครั้งแรก", dispute: "มีข้อโต้แย้ง" })[r] ?? r).join(" · ")}</td>
+                    <td className={td}>
+                      <ActionForm action={releaseAction} submit="ปล่อยยอด" className="flex flex-col gap-1">
+                        <input type="hidden" name="run" value={h.id} />
+                        <input name="note" required minLength={3} maxLength={300} placeholder="เหตุผล" className="rounded-md border border-slate-300 px-2 py-1 text-sm" />
+                      </ActionForm>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
-          <p className="text-xs text-slate-500">การปล่อยยอดที่พักและการจ่ายเงินมาใน R4</p>
+          <p className="text-xs text-slate-500">ปล่อยยอดแล้ว พาร์ทเนอร์จะอยู่ในรอบจ่ายถัดไป (ถ้ายืนยันตัวตนและบัญชีผ่าน)</p>
         </section>
       )}
       <p className="mt-8 text-sm text-slate-500">เครื่องมือแอดมินอื่นมาใน R5</p>
