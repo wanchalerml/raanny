@@ -1,7 +1,7 @@
 import type { D1Database, D1PreparedStatement } from "./d1-types";
 import { DbAuthError, DbInputError, hasRole, requirePartner, requireRole, type Actor } from "./actor";
 import { auditStatement } from "./audit";
-import { decryptField, encryptField, taxIdHmac, validThaiId, type DataKeys } from "./crypto";
+import { dataKeyBytes, decryptField, encryptField, taxIdHmac, validThaiId, type DataKeys } from "./crypto";
 import { newId } from "./ids";
 
 // R4 part 1 (docs/SPEC.md FR-R05–R09, docs/SPEC-D1.md FR-R63–R64): who the partner is and where the money goes.
@@ -25,6 +25,10 @@ export type VerificationSecrets = { dataKeys: DataKeys | null; taxIdHmacKey: str
 function requireSecrets(s: VerificationSecrets): { dataKeys: DataKeys; taxIdHmacKey: string } {
   if (!s.dataKeys || !s.taxIdHmacKey || s.taxIdHmacKey.length < 32) {
     throw new DbInputError("ระบบยืนยันตัวตนยังไม่พร้อม (ยังไม่ได้ตั้งค่าคีย์เข้ารหัส) ติดต่อทีมงาน");
+  }
+  // a key that is set but not 32 bytes would otherwise fail deep inside encryption with no clue
+  if (!dataKeyBytes(s.dataKeys.keys[s.dataKeys.current] ?? "")) {
+    throw new DbInputError("ระบบยืนยันตัวตนยังไม่พร้อม: RAANNY_DATA_KEY ต้องเป็น 32 ไบต์ (openssl rand -base64 32) ติดต่อทีมงาน");
   }
   return { dataKeys: s.dataKeys, taxIdHmacKey: s.taxIdHmacKey };
 }
@@ -152,7 +156,8 @@ export async function submitKyc(
 export async function submitBankAccount(
   db: D1Database,
   actor: Actor,
-  input: { bankCode: string; accountNo: string; accountName: string; bookFileId: string },
+  /** bookFileId: optional since Kelvin 5 Nov 2569 ("รูปหน้าสมุดไม่ต้องใช้") — checked only when given */
+  input: { bankCode: string; accountNo: string; accountName: string; bookFileId?: string | null },
   secrets: VerificationSecrets,
   now: number = Date.now(),
 ): Promise<string> {
@@ -163,7 +168,8 @@ export async function submitBankAccount(
   if (!/^\d{10,15}$/.test(accountNo)) throw new DbInputError("เลขบัญชีต้องเป็นตัวเลข 10–15 หลัก");
   const accountName = clean(input.accountName, 200);
   if (accountName.length < 2) throw new DbInputError("กรอกชื่อบัญชีตามหน้าสมุด");
-  await requireOwnFiles(db, partnerId, [input.bookFileId], ["bank_book"]);
+  const bookFileId = input.bookFileId || null;
+  if (bookFileId) await requireOwnFiles(db, partnerId, [bookFileId], ["bank_book"]);
   const id = newId("b");
   await db.batch([
     db.prepare(`UPDATE partner_bank_accounts SET status = 'replaced' WHERE partner_id = ? AND status IN ('pending', 'rejected')`).bind(partnerId),
@@ -172,7 +178,7 @@ export async function submitBankAccount(
         `INSERT INTO partner_bank_accounts (id, partner_id, bank_code, account_no_enc, account_last4, account_name, book_file_id, submitted_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .bind(id, partnerId, input.bankCode, await encryptField(dataKeys, accountNo), accountNo.slice(-4), accountName, input.bookFileId, now),
+      .bind(id, partnerId, input.bankCode, await encryptField(dataKeys, accountNo), accountNo.slice(-4), accountName, bookFileId, now),
     ...recomputeVerified(db, partnerId, now),
     auditStatement(db, actor, "bank.submit", { table: "partner_bank_accounts", id }, { bank_code: input.bankCode, last4: accountNo.slice(-4) }, now),
   ]);
@@ -269,7 +275,7 @@ export async function reviewQueue(db: D1Database, actor: Actor): Promise<ReviewI
       kind: "bank" as const, id: String(r.id), partner_id: String(r.partner_id), display_name: String(r.display_name), partner_type: String(r.type),
       submitted_at: Number(r.submitted_at), legal_name: r.legal_name ? String(r.legal_name) : "(ยังไม่ได้ยืนยันตัวตน)",
       detail: `${BANKS[String(r.bank_code)] ?? r.bank_code} …${r.account_last4} · ชื่อบัญชี ${r.account_name}`,
-      file_ids: [String(r.book_file_id)],
+      file_ids: r.book_file_id ? [String(r.book_file_id)] : [],
     })),
   ];
   return items.sort((a, b) => a.submitted_at - b.submitted_at);

@@ -31,9 +31,29 @@ export function dataKeysFromEnv(env: { RAANNY_DATA_KEY?: string }): DataKeys | n
   return { current: 1, keys: { 1: env.RAANNY_DATA_KEY } };
 }
 
-async function aesKey(b64: string): Promise<CryptoKey> {
-  const raw = b64Decode(b64.trim());
-  if (raw.length !== 32) throw new Error("RAANNY_DATA_KEY must be 32 bytes, base64");
+/**
+ * The 32 key bytes from RAANNY_DATA_KEY: base64 (`openssl rand -base64 32`, 44 characters) or hex
+ * (`openssl rand -hex 32`, 64 characters). Quotes and spaces around the value are ignored. null = not usable.
+ */
+export function dataKeyBytes(value: string): Uint8Array<ArrayBuffer> | null {
+  const v = value.trim().replace(/^["']|["']$/g, "").trim();
+  if (/^[0-9a-fA-F]{64}$/.test(v)) {
+    const out = new Uint8Array(new ArrayBuffer(32));
+    for (let i = 0; i < 32; i++) out[i] = parseInt(v.slice(i * 2, i * 2 + 2), 16);
+    return out;
+  }
+  if (!/^[A-Za-z0-9+/_-]{42,44}={0,2}$/.test(v)) return null;
+  try {
+    const raw = b64Decode(v);
+    return raw.length === 32 ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+async function aesKey(value: string): Promise<CryptoKey> {
+  const raw = dataKeyBytes(value);
+  if (!raw) throw new Error("RAANNY_DATA_KEY must be 32 bytes (base64 or hex)");
   return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 

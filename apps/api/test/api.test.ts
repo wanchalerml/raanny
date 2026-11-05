@@ -61,7 +61,7 @@ describe("raanny-api basics", () => {
   it("answers the health check as JSON that cannot run in a browser", async () => {
     const res = await worker.fetch(new Request("https://raanny.bisedd.com/api/healthz"), env);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, service: "raanny-api", schema: { latest: "0007", missing: [], recorded: null },
+    expect(await res.json()).toEqual({ ok: true, service: "raanny-api", schema: { latest: "0008", missing: [], recorded: null },
       jobs: { close: { last_done: null, open_days: 0 }, reconcile: null, inbox: { pending: 0, failed: 0 }, payouts: { open_runs: 0, price_error: false } } });
     expect(res.headers.get("content-type")).toMatch(/^application\/json/);
     expect(res.headers.get("content-security-policy")).toBe("default-src 'none'; frame-ancestors 'none'");
@@ -345,5 +345,13 @@ describe("ops: the cron keeps going when one step fails", () => {
     const h = (await (await worker.fetch(new Request("https://raanny.bisedd.com/api/healthz"), env)).json()) as { jobs: unknown; schema: { latest: string } };
     expect(h.schema.latest).toBe("0005");
     expect(h.jobs).toBeNull();
+  });
+});
+
+describe("ops: /api/healthz also checks columns added with ALTER TABLE", () => {
+  it("reports a missing partners.verified_at", async () => {
+    await db.prepare(`ALTER TABLE partners DROP COLUMN verified_at`).run();
+    const body = (await (await worker.fetch(new Request("https://raanny.bisedd.com/api/healthz"), env)).json()) as { schema: { latest: string; missing: string[] } };
+    expect(body.schema).toMatchObject({ latest: "0004", missing: ["0005:partners.verified_at"] });
   });
 });

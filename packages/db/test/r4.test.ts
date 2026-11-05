@@ -175,3 +175,32 @@ describe("FR-R20 / Q-R2-3 own purchases by tax ID", () => {
     expect(await db.prepare(`SELECT self_marked_by FROM customers`).first()).toEqual({ self_marked_by: "tax_id" });
   });
 });
+
+describe("RAANNY_DATA_KEY formats (fix 5 Nov: a key that is not 32 bytes failed with a generic error)", () => {
+  it("accepts base64 and hex 32-byte keys and says clearly when the key is unusable", async () => {
+    const { dataKeyBytes } = await import("../src");
+    const hex = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+    expect(dataKeyBytes(KEY)?.length).toBe(32);
+    expect(dataKeyBytes(` "${KEY}" `)?.length).toBe(32);
+    expect(dataKeyBytes(hex)?.[1]).toBe(0x11);
+    expect(dataKeyBytes("not a key")).toBeNull();
+    expect(dataKeyBytes(btoa("x".repeat(40)))).toBeNull();
+    const enc = await encryptField({ current: 1, keys: { 1: hex } }, "1234");
+    expect(await decryptField({ current: 1, keys: { 1: hex } }, enc)).toBe("1234");
+    const p = await partner("a");
+    await expect(submitKyc(db, p, { legalName: "สมชาย ใจดี", taxId: ID_A, address: "99/1 ถนนสุขุมวิท กรุงเทพฯ 10110", fileIds: [] },
+      { dataKeys: { current: 1, keys: { 1: "a".repeat(40) } }, taxIdHmacKey: secrets.taxIdHmacKey }, T0)).rejects.toThrow(/32 ไบต์/);
+  });
+});
+
+describe("FR-R07 without a passbook photo (Kelvin 5 Nov 2569)", () => {
+  it("submits and approves a bank account with no file; the old NOT NULL is gone", async () => {
+    const p = await partner("a");
+    await submitKyc(db, p, { legalName: "สมชาย ใจดี", taxId: ID_A, address: "99/1 ถนนสุขุมวิท กรุงเทพฯ 10110", fileIds: [await file(p, "id_card"), await file(p, "selfie")] }, secrets, T0);
+    const bank = await submitBankAccount(db, p, { bankCode: "004", accountNo: "6290000000", accountName: "สมชาย ใจดี" }, secrets, T0);
+    const q = await reviewQueue(db, reviewer);
+    expect(q.find((i) => i.kind === "bank")?.file_ids).toEqual([]);
+    await reviewSubmission(db, reviewer, { kind: "bank", id: bank, approve: true }, T0);
+    expect((await myVerification(db, p)).bank).toMatchObject({ status: "approved", account_last4: "0000" });
+  });
+});

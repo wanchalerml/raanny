@@ -10,6 +10,19 @@ export const SCHEMA_TABLES: Record<string, string[]> = {
   "0005": ["files", "partner_kyc", "partner_bank_accounts"],
   "0006": ["payout_batches", "payout_items"],
   "0007": ["kit_assets", "scripts", "violations"],
+  "0008": [],
+};
+
+/** Columns added with ALTER TABLE (a Console run can stop before them while the tables exist). */
+export const SCHEMA_COLUMNS: Record<string, [table: string, column: string][]> = {
+  "0002": [["oauth_states", "session_kind"]],
+  "0005": [["partners", "verified_at"]],
+  "0007": [["partners", "suspended_reason"]],
+};
+
+/** Columns a migration made optional (NOT NULL dropped by rebuilding the table). */
+export const SCHEMA_NULLABLE: Record<string, [table: string, column: string][]> = {
+  "0008": [["partner_bank_accounts", "book_file_id"]],
 };
 
 export type SchemaStatus = { latest: string | null; missing: string[]; recorded: string | null };
@@ -20,8 +33,22 @@ export async function schemaStatus(db: D1Database): Promise<SchemaStatus> {
   const have = new Set(results.map((r) => r.name));
   const missing: string[] = [];
   let latest: string | null = null;
+  const columns = new Map<string, Set<string>>();
+  const notNull = new Map<string, Set<string>>();
+  for (const t of new Set([...Object.values(SCHEMA_COLUMNS), ...Object.values(SCHEMA_NULLABLE)].flat().map(([table]) => table))) {
+    if (!have.has(t)) continue;
+    const { results: cols } = await db.prepare(`SELECT name, "notnull" AS nn FROM pragma_table_info(?)`).bind(t).all<{ name: string; nn: number }>();
+    columns.set(t, new Set(cols.map((c) => c.name)));
+    notNull.set(t, new Set(cols.filter((c) => c.nn === 1).map((c) => c.name)));
+  }
   for (const [version, tables] of Object.entries(SCHEMA_TABLES)) {
     const gone = tables.filter((t) => !have.has(t)).map((t) => `${version}:${t}`);
+    for (const [table, column] of SCHEMA_COLUMNS[version] ?? []) {
+      if (!columns.get(table)?.has(column)) gone.push(`${version}:${table}.${column}`);
+    }
+    for (const [table, column] of SCHEMA_NULLABLE[version] ?? []) {
+      if (!columns.get(table)?.has(column) || notNull.get(table)?.has(column)) gone.push(`${version}:${table}.${column} nullable`);
+    }
     missing.push(...gone);
     if (!gone.length && missing.length === 0) latest = version;
   }
