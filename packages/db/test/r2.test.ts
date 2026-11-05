@@ -239,3 +239,20 @@ describe("IC-04 / FR-R56 nightly comparison", () => {
     await expect(reconcileDay(db, admin, "2026-11-10", { payments: [], refunds: [] })).rejects.toBeInstanceOf(DbAuthError);
   });
 });
+
+describe("B2: referral.changed now says how the new code came (Q-R2-2)", () => {
+  it("a change through a link keeps the link for the statistics", async () => {
+    const a = await newPartner("a");
+    const b = await newPartner("b");
+    await setPrimaryCode(db, a, "AAAA", T0);
+    await setPrimaryCode(db, b, "BBBB", T0);
+    const linkId = await createLink(db, b, { slug: "ep9", platform: "youtube", label: "" }, T0);
+    const clickId = await recordClick(db, { partnerId: b.partnerId, linkId, code: "BBBB", at: T0, refHost: null, uaClass: "mobile", visitorHash: "v9" });
+    await send(attributed(1, "AAAA", "code"));
+    await run();
+    await send(ev("referral.changed", { customer_ref: cus(1), old_code: "AAAA", new_code: "BBBB", via: "link", click_id: clickId, changed_at: iso(T0 + 1000) }));
+    await run();
+    const c = (await myCustomers(db, b))[0];
+    expect(c).toMatchObject({ via: "link", link_slug: "ep9" });
+  });
+});

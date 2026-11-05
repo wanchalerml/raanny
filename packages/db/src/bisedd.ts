@@ -277,14 +277,24 @@ async function applyChanged(db: D1Database, actor: Actor, row: InboundRow, d: Re
   }
   const code = d.new_code.slice(0, 32);
   const partnerId = (await resolveCode(db, code))?.partnerId ?? null;
+  // B2 (IC-11): Bisedd now sends how the new code came (link + click, or typed). Older events had neither = typed.
+  const via = d.via === "link" ? "link" : "code";
+  let clickId: string | null = null;
+  let linkId: string | null = null;
+  if (via === "link" && typeof d.click_id === "string" && partnerId) {
+    const click = await db.prepare(`SELECT partner_id, link_id FROM clicks WHERE id = ?`).bind(d.click_id.slice(0, 64)).first<{ partner_id: string; link_id: string | null }>();
+    if (click && click.partner_id === partnerId) {
+      clickId = d.click_id;
+      linkId = click.link_id;
+    }
+  }
   return {
     kind: "done",
     result: `partner ${cust.partner_id ?? "-"} → ${partnerId ?? "-"}`,
     statements: [
-      // A changed code is a typed code; Bisedd's event carries no click.
       db
-        .prepare(`UPDATE customers SET partner_id = ?, code = ?, via = 'code', click_id = NULL, link_id = NULL, is_self = 0, self_marked_by = NULL, updated_at = ? WHERE customer_ref = ?`)
-        .bind(partnerId, code.toUpperCase(), now, d.customer_ref),
+        .prepare(`UPDATE customers SET partner_id = ?, code = ?, via = ?, click_id = ?, link_id = ?, is_self = 0, self_marked_by = NULL, updated_at = ? WHERE customer_ref = ?`)
+        .bind(partnerId, code.toUpperCase(), via, clickId, linkId, now, d.customer_ref),
       db
         .prepare(`UPDATE sales SET partner_id = ?, status = CASE WHEN ? IS NULL THEN 'unattributed' ELSE 'pooled' END, updated_at = ?
                   WHERE customer_ref = ? AND status IN ('unattributed', 'pooled') AND commission_run_id IS NULL`)

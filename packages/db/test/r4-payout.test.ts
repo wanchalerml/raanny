@@ -45,7 +45,7 @@ async function partner(opts: { type?: "individual" | "juristic"; vat?: boolean; 
     return id;
   };
   const docs = type === "juristic" ? [await file("company_cert"), await file("director_id")] : [await file("id_card"), await file("selfie")];
-  const kyc = await submitKyc(db, p, { legalName: `ชื่อ ${sub}`, taxId: thaiId(String(110170020700 + n)), address: "99/1 ถนนสุขุมวิท กรุงเทพฯ 10110",
+  const kyc = await submitKyc(db, p, { legalName: `ชื่อ ${sub}`, taxId: thaiId(type === "juristic" ? String(10555612300 + n).padStart(12, "0") : String(110170020700 + n)), address: "99/1 ถนนสุขุมวิท กรุงเทพฯ 10110",
     branchCode: type === "juristic" ? "00000" : null, vatRegistered: opts.vat, fileIds: docs }, secrets, T0);
   const bank = await submitBankAccount(db, p, { bankCode: "004", accountNo: `12345678${String(n).padStart(2, "0")}`, accountName: `ชื่อ ${sub}`, bookFileId: await file("bank_book") }, secrets, T0);
   await reviewSubmission(db, reviewer, { kind: "kyc", id: kyc, approve: true }, T0);
@@ -105,6 +105,8 @@ describe("IC-05 pricing → FR-R33 approval → FR-R34 transfer → IC-06", () =
     const answer = price(req);
     expect(pricingProblems(req, { items: [{ ...answer.items[0], net_satang: 1 }] })).toMatch(/net/);
     expect(pricingProblems(req, { items: [] })).toMatch(/expected 1/);
+    // B2 answers a year-to-date rate for individuals that need not be whole basis points
+    expect(pricingProblems(req, { items: [{ ...answer.items[0], wht_rate_bp: 299.99 }] })).toBeNull();
     expect(await applyPricing(db, cron, req, { items: [] }, T0)).toMatch(/expected/);
     expect(await applyPricing(db, cron, req, answer, T0)).toBeNull();
     const [run] = await payoutRuns(db, approver);

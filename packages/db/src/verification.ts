@@ -123,6 +123,10 @@ export async function submitKyc(
   const address = clean(input.address, 500);
   if (legalName.length < 2) throw new DbInputError(juristic ? "กรอกชื่อนิติบุคคลตามหนังสือรับรอง" : "กรอกชื่อ-นามสกุลตามบัตรประชาชน");
   if (!validThaiId(taxId)) throw new DbInputError(juristic ? "เลขทะเบียนนิติบุคคลไม่ถูกต้อง" : "เลขประจำตัวประชาชนไม่ถูกต้อง");
+  // juristic registration numbers start with 0, personal IDs never do (Bisedd checks the same for 50 ทวิ, B2)
+  if (juristic !== taxId.startsWith("0")) {
+    throw new DbInputError(juristic ? "เลขทะเบียนนิติบุคคลต้องขึ้นต้นด้วย 0" : "เลขนี้เป็นเลขนิติบุคคล — บัญชีนี้เป็นบุคคลธรรมดา ใช้เลขประจำตัวประชาชน");
+  }
   if (address.length < 10) throw new DbInputError("กรอกที่อยู่ให้ครบ (ใช้ในหนังสือรับรองการหักภาษี ณ ที่จ่าย)");
   let branch: string | null = null;
   if (juristic) {

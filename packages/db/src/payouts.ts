@@ -138,7 +138,9 @@ export function pricingProblems(req: PriceRequest, answer: unknown): string | nu
     const item = byId.get(String(l?.item_id));
     if (!item) return `unknown item ${String(l?.item_id)}`;
     if (typeof l.expense_ref !== "string" || !l.expense_ref || l.expense_ref.length > 64) return `${item.item_id}: expense_ref`;
-    if (!int(l.wht_rate_bp) || (l.wht_rate_bp as number) > 10_000 || !int(l.wht_satang) || !int(l.vat_satang) || !int(l.net_satang)) return `${item.item_id}: amounts`;
+    // B2: for individuals Bisedd withholds on the year to date, so wht_rate_bp (= wht / gross) need not be whole
+    const rate = l.wht_rate_bp;
+    if (typeof rate !== "number" || !Number.isFinite(rate) || rate < 0 || rate > 10_000 || !int(l.wht_satang) || !int(l.vat_satang) || !int(l.net_satang)) return `${item.item_id}: amounts`;
     if ((l.net_satang as number) !== item.gross_satang - (l.wht_satang as number) + (l.vat_satang as number)) return `${item.item_id}: net ≠ gross − wht + vat`;
     if ((l.wht_satang as number) > item.gross_satang) return `${item.item_id}: withholding above gross`;
     byId.delete(item.item_id);
@@ -159,7 +161,7 @@ export async function applyPricing(db: D1Database, actor: Actor, req: PriceReque
     ...lines.map((l) =>
       db
         .prepare(`UPDATE payout_items SET status = 'priced', expense_ref = ?, wht_rate_bp = ?, wht_satang = ?, vat_satang = ?, net_satang = ?, updated_at = ? WHERE id = ? AND batch_id = ? AND status = 'draft'`)
-        .bind(l.expense_ref, l.wht_rate_bp, l.wht_satang, l.vat_satang, l.net_satang, now, l.item_id, req.batch_id),
+        .bind(l.expense_ref, Math.round(l.wht_rate_bp), l.wht_satang, l.vat_satang, l.net_satang, now, l.item_id, req.batch_id),
     ),
     db
       .prepare(`UPDATE payout_batches SET status = 'priced', wht_satang = ?, vat_satang = ?, net_satang = ?, price_error = NULL, priced_at = ? WHERE id = ? AND status = 'draft'`)

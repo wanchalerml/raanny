@@ -137,9 +137,9 @@ describe("FR-R05–R08 identity and bank account", () => {
     const id = await submitKyc(db, j, { legalName: "บริษัท ตัวอย่าง จำกัด", taxId: JUR, branchCode: "0", vatRegistered: true, address: "1 ถนนพระราม 9 กรุงเทพฯ 10310",
       fileIds: [await file(j, "company_cert", "application/pdf"), await file(j, "director_id")] }, secrets, T0);
     expect(await db.prepare(`SELECT branch_code, vat_registered FROM partner_kyc WHERE id = ?`).bind(id).first()).toEqual({ branch_code: "00000", vat_registered: 1 });
-    const other = await partner("o");
-    await expect(submitKyc(db, other, { legalName: "บริษัท ตัวอย่าง จำกัด", taxId: JUR, address: "1 ถนนพระราม 9 กรุงเทพฯ 10310",
-      fileIds: [await file(other, "id_card"), await file(other, "selfie")] }, secrets, T0)).rejects.toThrow(/บัญชีเดียว/);
+    const other = await partner("o", "juristic");
+    await expect(submitKyc(db, other, { legalName: "บริษัท ตัวอย่าง จำกัด", taxId: JUR, branchCode: "00000", address: "1 ถนนพระราม 9 กรุงเทพฯ 10310",
+      fileIds: [await file(other, "company_cert", "application/pdf"), await file(other, "director_id")] }, secrets, T0)).rejects.toThrow(/บัญชีเดียว/);
   });
 
   it("only reviewers see the queue and decide; only payout approvers see full account numbers (audited)", async () => {
@@ -202,5 +202,16 @@ describe("FR-R07 without a passbook photo (Kelvin 5 Nov 2569)", () => {
     expect(q.find((i) => i.kind === "bank")?.file_ids).toEqual([]);
     await reviewSubmission(db, reviewer, { kind: "bank", id: bank, approve: true }, T0);
     expect((await myVerification(db, p)).bank).toMatchObject({ status: "approved", account_last4: "0000" });
+  });
+});
+
+describe("B2: the 13-digit number matches the partner type", () => {
+  it("individuals cannot use a juristic number (starts with 0) and juristic partners must", async () => {
+    const p = await partner("a");
+    await expect(submitKyc(db, p, { legalName: "สมชาย ใจดี", taxId: JUR, address: "99/1 ถนนสุขุมวิท กรุงเทพฯ 10110",
+      fileIds: [await file(p, "id_card"), await file(p, "selfie")] }, secrets, T0)).rejects.toThrow(/นิติบุคคล/);
+    const j = await partner("j", "juristic");
+    await expect(submitKyc(db, j, { legalName: "บริษัท ตัวอย่าง จำกัด", taxId: ID_A, branchCode: "00000", address: "1 ถนนพระราม 9 กรุงเทพฯ 10310",
+      fileIds: [await file(j, "company_cert", "application/pdf"), await file(j, "director_id")] }, secrets, T0)).rejects.toThrow(/ขึ้นต้นด้วย 0/);
   });
 });
