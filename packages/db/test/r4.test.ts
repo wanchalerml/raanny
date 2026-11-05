@@ -135,7 +135,7 @@ describe("FR-R05–R08 identity and bank account", () => {
   it("juristic: registration number, branch, VAT; one tax ID per partner account", async () => {
     const j = await partner("j", "juristic");
     const id = await submitKyc(db, j, { legalName: "บริษัท ตัวอย่าง จำกัด", taxId: JUR, branchCode: "0", vatRegistered: true, address: "1 ถนนพระราม 9 กรุงเทพฯ 10310",
-      fileIds: [await file(j, "company_cert", "application/pdf"), await file(j, "director_id")] }, secrets, T0);
+      fileIds: [await file(j, "company_cert", "application/pdf"), await file(j, "director_id"), await file(j, "vat_cert")] }, secrets, T0);
     expect(await db.prepare(`SELECT branch_code, vat_registered FROM partner_kyc WHERE id = ?`).bind(id).first()).toEqual({ branch_code: "00000", vat_registered: 1 });
     const other = await partner("o", "juristic");
     await expect(submitKyc(db, other, { legalName: "บริษัท ตัวอย่าง จำกัด", taxId: JUR, branchCode: "00000", address: "1 ถนนพระราม 9 กรุงเทพฯ 10310",

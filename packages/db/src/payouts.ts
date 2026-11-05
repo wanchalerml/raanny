@@ -1,16 +1,20 @@
+import { addDays } from "@raanny/commission-core";
 import type { D1Database, D1PreparedStatement } from "./d1-types";
 import { DbAuthError, DbInputError, hasRole, requirePartner, requireRole, type Actor } from "./actor";
 import { auditStatement } from "./audit";
 import { decryptField, type DataKeys } from "./crypto";
 import { newId } from "./ids";
 import { bkkDate } from "./time";
+import { getSetting } from "./settings";
 import { BANKS } from "./verification";
 
 // R4 part 2: pay runs (docs/SPEC.md FR-R30–R37, IC-05, IC-06). Kelvin 5 Nov 2569: the payout rules are Raanny's;
 // Bisedd prices (withholding tax / VAT) and issues the 50 ทวิ for what Raanny sends.
-// Defaults while questions are open: Q6 own-purchase commission is paid like any commission · Q7 round down ·
-// Q8 VAT-registered partners wait (not in pay runs) · Q9 no transfer fee taken · brand-06 refunds after payout are
-// taken from the next run (the balance can go below zero and is only paid once it is above zero again).
+// Answered 5 Nov 2569 (KOOL for Kelvin, settings in 0009): Q6 own-purchase commission is paid like any commission
+// (brand-13) · Q7 round down, Q9 RREVX pays the transfer fee (brand-15) · at least `min_payout_satang` per transfer
+// (brand-15) · commission is payable `payout_hold_days` after its close day, adjustments at once (brand-06) ·
+// refunds after payout come off the next run (the balance can go below zero; flagged after `negative_alert_days`) ·
+// VAT-registered partners are paid + VAT (priced by Bisedd) once their tax invoice is in (brand-14).
 
 function requireSystem(actor: Actor): void {
   if (actor.kind !== "system") throw new DbAuthError("requires a system job");
@@ -41,11 +45,22 @@ export async function releaseHeldRun(db: D1Database, actor: Actor, runId: string
 // FR-R31: making the run
 // ---------------------------------------------------------------------------------------------------------------
 
-export type MadeBatch = { id: string; items: number; gross_satang: number; waiting_vat: number } | null;
+/** `waiting` = partners with money that is not in this run (younger than the hold, or below the minimum). */
+export type MadeBatch = { id: string; items: number; gross_satang: number; waiting: number } | null;
+
+/** The pay rules in force (0009 settings, defaults if a row is missing). */
+export async function payoutRules(db: D1Database, actor: Actor, now: number = Date.now()): Promise<{ hold_days: number; min_satang: number; negative_alert_days: number }> {
+  const [hold, min, neg] = await Promise.all([
+    getSetting<number>(db, actor, "payout_hold_days", now), getSetting<number>(db, actor, "min_payout_satang", now), getSetting<number>(db, actor, "negative_alert_days", now),
+  ]);
+  return { hold_days: hold ?? 30, min_satang: min ?? 50_000, negative_alert_days: neg ?? 90 };
+}
 
 /**
- * The run of `payDate`: verified partners with a positive balance, an approved identity check and bank account,
- * no held close waiting for a person, and no line still open in another run. Making it again returns null.
+ * The run of `payDate`: verified partners with an approved identity check and bank account, no held close waiting
+ * for a person and no line still open in another run, paid what is payable: the balance less commission whose close
+ * day is within `payout_hold_days` (brand-06), when that is at least `min_payout_satang` (brand-15).
+ * Making it again returns null.
  */
 export async function createPayoutBatch(db: D1Database, actor: Actor, payDate: string, now: number = Date.now()): Promise<MadeBatch> {
   requireSystem(actor);
@@ -53,10 +68,12 @@ export async function createPayoutBatch(db: D1Database, actor: Actor, payDate: s
   if (await db.prepare(`SELECT 1 AS x FROM payout_batches WHERE pay_date = ?`).bind(payDate).first()) return null;
   // the closes before the pay day come first, so yesterday's commission is in today's run
   if (await db.prepare(`SELECT 1 AS x FROM close_days WHERE status = 'open' AND day < ?`).bind(payDate).first()) return null;
+  const rules = await payoutRules(db, actor, now);
   const { results } = await db
     .prepare(
-      `SELECT p.id AS partner_id, p.type, k.id AS kyc_id, k.legal_name, k.vat_registered, b.id AS bank_id,
-              (SELECT coalesce(sum(amount_satang), 0) FROM ledger_entries l WHERE l.partner_id = p.id) AS balance
+      `SELECT p.id AS partner_id, p.type, k.id AS kyc_id, k.legal_name, b.id AS bank_id,
+              (SELECT coalesce(sum(amount_satang), 0) FROM ledger_entries l WHERE l.partner_id = p.id) AS balance,
+              (SELECT coalesce(sum(amount_satang), 0) FROM ledger_entries l WHERE l.partner_id = p.id AND l.kind = 'commission' AND l.entry_date > ?1) AS young
        FROM partners p
        JOIN partner_kyc k ON k.id = (SELECT id FROM partner_kyc WHERE partner_id = p.id AND status <> 'replaced' ORDER BY submitted_at DESC LIMIT 1)
        JOIN partner_bank_accounts b ON b.id = (SELECT id FROM partner_bank_accounts WHERE partner_id = p.id AND status <> 'replaced' ORDER BY submitted_at DESC LIMIT 1)
@@ -65,12 +82,14 @@ export async function createPayoutBatch(db: D1Database, actor: Actor, payDate: s
          AND NOT EXISTS (SELECT 1 FROM payout_items i WHERE i.partner_id = p.id AND i.status IN ${OPEN_ITEM})
        ORDER BY p.id`,
     )
-    .all<{ partner_id: string; type: "individual" | "juristic"; kyc_id: string; legal_name: string; vat_registered: number; bank_id: string; balance: number }>();
-  const payable = results.filter((r) => r.balance > 0 && r.vat_registered === 0);
-  const waitingVat = results.filter((r) => r.balance > 0 && r.vat_registered === 1).length;
-  if (!payable.length) return { id: "", items: 0, gross_satang: 0, waiting_vat: waitingVat };
+    .bind(addDays(payDate, -rules.hold_days))
+    .all<{ partner_id: string; type: "individual" | "juristic"; kyc_id: string; legal_name: string; bank_id: string; balance: number; young: number }>();
+  const lines = results.map((r) => ({ ...r, amount: r.balance - r.young }));
+  const payable = lines.filter((r) => r.amount >= rules.min_satang);
+  const waiting = lines.filter((r) => r.balance > 0 && r.amount < rules.min_satang).length;
+  if (!payable.length) return { id: "", items: 0, gross_satang: 0, waiting };
   const id = newId("pb");
-  const gross = payable.reduce((n, r) => n + r.balance, 0);
+  const gross = payable.reduce((n, r) => n + r.amount, 0);
   await db.batch([
     db.prepare(`INSERT INTO payout_batches (id, pay_date, gross_satang, created_at) VALUES (?, ?, ?, ?)`).bind(id, payDate, gross, now),
     ...payable.map((r) =>
@@ -79,11 +98,11 @@ export async function createPayoutBatch(db: D1Database, actor: Actor, payDate: s
           `INSERT INTO payout_items (id, batch_id, partner_id, kyc_id, bank_account_id, payee_name, payee_type, gross_satang, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .bind(newId("pi"), id, r.partner_id, r.kyc_id, r.bank_id, r.legal_name, r.type, r.balance, now, now),
+        .bind(newId("pi"), id, r.partner_id, r.kyc_id, r.bank_id, r.legal_name, r.type, r.amount, now, now),
     ),
-    auditStatement(db, actor, "payout.batch_create", { table: "payout_batches", id }, { pay_date: payDate, items: payable.length, gross_satang: gross, waiting_vat: waitingVat }, now),
+    auditStatement(db, actor, "payout.batch_create", { table: "payout_batches", id }, { pay_date: payDate, items: payable.length, gross_satang: gross, waiting, hold_days: rules.hold_days, min_satang: rules.min_satang }, now),
   ]);
-  return { id, items: payable.length, gross_satang: gross, waiting_vat: waitingVat };
+  return { id, items: payable.length, gross_satang: gross, waiting };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -235,9 +254,11 @@ export async function markItemPaid(db: D1Database, actor: Actor, itemId: string,
   requireRole(actor, "payout_approver");
   const bankRef = input.bankRef.trim().slice(0, 64);
   if (bankRef.length < 3) throw new DbInputError("ใส่เลขอ้างอิงการโอนจากธนาคาร");
-  const it = await db.prepare(`SELECT batch_id, partner_id, gross_satang, net_satang, status FROM payout_items WHERE id = ?`).bind(itemId)
-    .first<{ batch_id: string; partner_id: string; gross_satang: number; net_satang: number; status: string }>();
+  const it = await db.prepare(`SELECT batch_id, partner_id, gross_satang, net_satang, vat_satang, tax_invoice_no, status FROM payout_items WHERE id = ?`).bind(itemId)
+    .first<{ batch_id: string; partner_id: string; gross_satang: number; net_satang: number; vat_satang: number | null; tax_invoice_no: string | null; status: string }>();
   if (!it || it.status !== "approved") throw new DbInputError("รายการนี้ยังไม่ได้อนุมัติ หรือบันทึกไปแล้ว");
+  // brand-14: a line with VAT is transferred only against the partner's tax invoice (RREVX claims it as input tax)
+  if ((it.vat_satang ?? 0) > 0 && !it.tax_invoice_no) throw new DbInputError("รอใบกำกับภาษีจากพาร์ทเนอร์ก่อน (รายการนี้รวม VAT)");
   const paidAt = input.paidAt ?? now;
   await db.batch([
     db.prepare(`UPDATE payout_items SET status = 'paid', paid_at = ?, bank_ref = ?, bisedd_sync = 'paid_pending', updated_at = ? WHERE id = ? AND status = 'approved'`).bind(paidAt, bankRef, now, itemId),
@@ -251,6 +272,31 @@ export async function markItemPaid(db: D1Database, actor: Actor, itemId: string,
       .bind(newId("le"), it.partner_id, -it.gross_satang, bkkDate(paidAt), itemId, `transfer ${bankRef} net ${it.net_satang}`, actor.kind === "staff" ? actor.email : null, now, itemId, bankRef),
     finishBatchIfDone(db, it.batch_id),
     auditStatement(db, actor, "payout.item_paid", { table: "payout_items", id: itemId }, { bank_ref: bankRef, gross: it.gross_satang, net: it.net_satang }, now),
+  ]);
+}
+
+/**
+ * brand-14: a VAT-registered partner sends the tax invoice for a priced or approved line (number, date, file).
+ * It can be sent again until the transfer is recorded.
+ */
+export async function submitTaxInvoice(
+  db: D1Database, actor: Actor, itemId: string, input: { number: string; date: string; fileId: string }, now: number = Date.now(),
+): Promise<void> {
+  const partnerId = requirePartner(actor);
+  const number = input.number.trim().slice(0, 41);
+  if (number.length < 1 || number.length > 40) throw new DbInputError("ใส่เลขที่ใบกำกับภาษี (ไม่เกิน 40 ตัว)");
+  const date = input.date.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`)) || date > bkkDate(now)) throw new DbInputError("วันที่ใบกำกับภาษีไม่ถูกต้อง");
+  const it = await db.prepare(`SELECT status, vat_satang, created_at FROM payout_items WHERE id = ? AND partner_id = ?`).bind(itemId, partnerId)
+    .first<{ status: string; vat_satang: number | null; created_at: number }>();
+  if (!it || !["priced", "approved"].includes(it.status) || !(Number(it.vat_satang) > 0)) throw new DbInputError("รายการนี้ไม่ต้องส่งใบกำกับภาษี หรือโอนไปแล้ว");
+  if (date < bkkDate(it.created_at)) throw new DbInputError("ใบกำกับภาษีต้องลงวันที่ตั้งแต่วันรอบจ่าย");
+  const f = await db.prepare(`SELECT purpose FROM files WHERE id = ? AND partner_id = ?`).bind(input.fileId, partnerId).first<{ purpose: string }>();
+  if (!f || f.purpose !== "tax_invoice") throw new DbInputError("แนบไฟล์ใบกำกับภาษี");
+  await db.batch([
+    db.prepare(`UPDATE payout_items SET tax_invoice_no = ?, tax_invoice_date = ?, tax_invoice_file_id = ?, tax_invoice_at = ?, updated_at = ? WHERE id = ? AND partner_id = ? AND status IN ('priced', 'approved')`)
+      .bind(number, date, input.fileId, now, now, itemId, partnerId),
+    auditStatement(db, actor, "payout.tax_invoice", { table: "payout_items", id: itemId }, { number, date, file_id: input.fileId }, now),
   ]);
 }
 
@@ -315,8 +361,10 @@ export async function recordWhtIssued(db: D1Database, actor: Actor, d: Record<st
 // ---------------------------------------------------------------------------------------------------------------
 
 export type MyPayout = {
-  pay_date: string; gross_satang: number; wht_satang: number | null; net_satang: number | null; status: string;
+  id: string; pay_date: string; gross_satang: number; wht_satang: number | null; vat_satang: number | null; net_satang: number | null; status: string;
   paid_at: number | null; wht_cert_no: string | null; wht_pdf_url: string | null;
+  /** brand-14: true while a line with VAT still needs the partner's tax invoice */
+  needs_tax_invoice: boolean; tax_invoice_no: string | null; tax_invoice_date: string | null;
 };
 
 /** FR-R36: the partner's own payout lines and yearly totals (for their own tax return). */
@@ -324,11 +372,12 @@ export async function myPayouts(db: D1Database, actor: Actor, now: number = Date
   const partnerId = requirePartner(actor);
   const { results } = await db
     .prepare(
-      `SELECT b.pay_date, i.gross_satang, i.wht_satang, i.net_satang, i.status, i.paid_at, i.wht_cert_no, i.wht_pdf_url, i.wht_issued_at
+      `SELECT i.id, b.pay_date, i.gross_satang, i.wht_satang, i.vat_satang, i.net_satang, i.status, i.paid_at, i.wht_cert_no, i.wht_pdf_url, i.wht_issued_at,
+              i.tax_invoice_no, i.tax_invoice_date
        FROM payout_items i JOIN payout_batches b ON b.id = i.batch_id WHERE i.partner_id = ? ORDER BY b.pay_date DESC LIMIT 400`,
     )
     .bind(partnerId)
-    .all<MyPayout & { wht_issued_at: number | null }>();
+    .all<Omit<MyPayout, "needs_tax_invoice"> & { wht_issued_at: number | null }>();
   const years = new Map<string, { year: string; gross: number; wht: number; net: number }>();
   for (const r of results) {
     if (r.status !== "paid" || !r.paid_at) continue;
@@ -341,7 +390,11 @@ export async function myPayouts(db: D1Database, actor: Actor, now: number = Date
   }
   return {
     // the 50 ทวิ link from Bisedd lives 7 days
-    items: results.map(({ wht_issued_at, ...r }) => ({ ...r, wht_pdf_url: wht_issued_at && now - wht_issued_at < 7 * 86_400_000 ? r.wht_pdf_url : null })),
+    items: results.map(({ wht_issued_at, ...r }) => ({
+      ...r,
+      wht_pdf_url: wht_issued_at && now - wht_issued_at < 7 * 86_400_000 ? r.wht_pdf_url : null,
+      needs_tax_invoice: (r.vat_satang ?? 0) > 0 && (r.status === "priced" || r.status === "approved"),
+    })),
     years: [...years.values()].sort((a, b) => b.year.localeCompare(a.year)),
   };
 }
@@ -349,7 +402,11 @@ export async function myPayouts(db: D1Database, actor: Actor, now: number = Date
 export type PayoutRun = {
   id: string; pay_date: string; status: string; gross_satang: number; wht_satang: number; vat_satang: number; net_satang: number;
   price_error: string | null; approved_by: string | null;
-  items: { id: string; display_name: string; payee_name: string; gross_satang: number; wht_satang: number | null; net_satang: number | null; status: string; bank: string; sync_error: string | null; wht_cert_no: string | null }[];
+  items: {
+    id: string; display_name: string; payee_name: string; gross_satang: number; wht_satang: number | null; vat_satang: number | null; net_satang: number | null;
+    status: string; bank: string; sync_error: string | null; wht_cert_no: string | null;
+    tax_invoice_no: string | null; tax_invoice_date: string | null; tax_invoice_file_id: string | null;
+  }[];
 };
 
 export async function payoutRuns(db: D1Database, actor: Actor, limit = 10): Promise<PayoutRun[]> {
@@ -362,7 +419,8 @@ export async function payoutRuns(db: D1Database, actor: Actor, limit = 10): Prom
   for (const b of batches) {
     const { results: items } = await db
       .prepare(
-        `SELECT i.id, p.display_name, i.payee_name, i.gross_satang, i.wht_satang, i.net_satang, i.status, i.sync_error, i.wht_cert_no, a.bank_code, a.account_last4
+        `SELECT i.id, p.display_name, i.payee_name, i.gross_satang, i.wht_satang, i.vat_satang, i.net_satang, i.status, i.sync_error, i.wht_cert_no,
+                i.tax_invoice_no, i.tax_invoice_date, i.tax_invoice_file_id, a.bank_code, a.account_last4
          FROM payout_items i JOIN partners p ON p.id = i.partner_id JOIN partner_bank_accounts a ON a.id = i.bank_account_id
          WHERE i.batch_id = ? ORDER BY i.payee_name`,
       )

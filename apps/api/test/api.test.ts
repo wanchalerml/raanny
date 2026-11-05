@@ -62,7 +62,7 @@ describe("raanny-api basics", () => {
   it("answers the health check as JSON that cannot run in a browser", async () => {
     const res = await worker.fetch(new Request("https://raanny.bisedd.com/api/healthz"), env);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, service: "raanny-api", schema: { latest: "0008", missing: [], recorded: null },
+    expect(await res.json()).toEqual({ ok: true, service: "raanny-api", schema: { latest: "0009", missing: [], recorded: null },
       jobs: { close: { last_done: null, open_days: 0 }, reconcile: null, inbox: { pending: 0, failed: 0 }, payouts: { open_runs: 0, price_error: false } } });
     expect(res.headers.get("content-type")).toMatch(/^application\/json/);
     expect(res.headers.get("content-security-policy")).toBe("default-src 'none'; frame-ancestors 'none'");
@@ -291,7 +291,7 @@ describe("R4 pay run in the cron: IC-05 pricing and IC-06 paid (fake Bisedd)", (
     const bank = await submitBankAccount(db, p, { bankCode: "014", accountNo: "1112223334", accountName: "สมชาย ใจดี", bookFileId: await file("bank_book") }, secrets);
     await reviewSubmission(db, staff, { kind: "kyc", id: kyc, approve: true });
     await reviewSubmission(db, staff, { kind: "bank", id: bank, approve: true });
-    await db.prepare(`INSERT INTO ledger_entries (id, partner_id, kind, amount_satang, entry_date, ref_table, ref_id, created_at) VALUES ('le1', ?, 'commission', 50000, '2026-11-10', 'commission_runs', 'cr1', 0)`).bind(p.partnerId).run();
+    await db.prepare(`INSERT INTO ledger_entries (id, partner_id, kind, amount_satang, entry_date, ref_table, ref_id, created_at) VALUES ('le1', ?, 'commission', 50000, '2026-10-05', 'commission_runs', 'cr1', 0)`).bind(p.partnerId).run();
 
     const calls: { url: string; body: string; key: string | null }[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
@@ -327,7 +327,10 @@ describe("ops: /api/healthz reports which migrations really ran", () => {
   it("names the tables that are missing", async () => {
     await db.prepare(`DROP TABLE payout_items`).run();
     const body = (await (await worker.fetch(new Request("https://raanny.bisedd.com/api/healthz"), env)).json()) as { schema: { latest: string; missing: string[] } };
-    expect(body.schema).toMatchObject({ latest: "0005", missing: ["0006:payout_items"] });
+    expect(body.schema).toMatchObject({
+      latest: "0005",
+      missing: ["0006:payout_items", ...["tax_invoice_no", "tax_invoice_date", "tax_invoice_file_id", "tax_invoice_at"].map((c) => `0009:payout_items.${c}`)],
+    });
   });
 });
 

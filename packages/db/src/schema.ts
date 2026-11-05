@@ -11,6 +11,7 @@ export const SCHEMA_TABLES: Record<string, string[]> = {
   "0006": ["payout_batches", "payout_items"],
   "0007": ["kit_assets", "scripts", "violations"],
   "0008": [],
+  "0009": [],
 };
 
 /** Columns added with ALTER TABLE (a Console run can stop before them while the tables exist). */
@@ -18,6 +19,12 @@ export const SCHEMA_COLUMNS: Record<string, [table: string, column: string][]> =
   "0002": [["oauth_states", "session_kind"]],
   "0005": [["partners", "verified_at"]],
   "0007": [["partners", "suspended_reason"]],
+  "0009": [["payout_items", "tax_invoice_no"], ["payout_items", "tax_invoice_date"], ["payout_items", "tax_invoice_file_id"], ["payout_items", "tax_invoice_at"]],
+};
+
+/** Text a rebuilt table's definition must contain (a CHECK that was widened). */
+export const SCHEMA_SQL: Record<string, [table: string, text: string][]> = {
+  "0009": [["files", "'tax_invoice'"]],
 };
 
 /** Columns a migration made optional (NOT NULL dropped by rebuilding the table). */
@@ -48,6 +55,10 @@ export async function schemaStatus(db: D1Database): Promise<SchemaStatus> {
     }
     for (const [table, column] of SCHEMA_NULLABLE[version] ?? []) {
       if (!columns.get(table)?.has(column) || notNull.get(table)?.has(column)) gone.push(`${version}:${table}.${column} nullable`);
+    }
+    for (const [table, text] of SCHEMA_SQL[version] ?? []) {
+      const row = await db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`).bind(table).first<{ sql: string }>();
+      if (!row?.sql?.includes(text)) gone.push(`${version}:${table} ${text}`);
     }
     missing.push(...gone);
     if (!gone.length && missing.length === 0) latest = version;

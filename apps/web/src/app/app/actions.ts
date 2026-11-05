@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   archiveLink, createLink, createPartner, dataKeysFromEnv, DbAuthError, DbInputError, deleteAllSessions, markCustomerSelf, setPrimaryCode,
-  submitBankAccount, submitKyc, updateProfile,
+  submitBankAccount, submitKyc, submitTaxInvoice, updateProfile,
   type SocialKey, SOCIAL_KEYS,
 } from "@raanny/db";
 import { getEnv } from "@/lib/server/env";
@@ -115,7 +115,7 @@ export async function submitKycAction(_: FormState, form: FormData): Promise<For
     await submitKyc(env.DB, actor, {
       legalName: str(form, "legalName"), taxId: str(form, "taxId"), address: str(form, "address"),
       branchCode: str(form, "branchCode") || null, vatRegistered: form.get("vat") === "on",
-      fileIds: [str(form, "file1"), str(form, "file2")].filter(Boolean),
+      fileIds: [str(form, "file1"), str(form, "file2"), form.get("vat") === "on" ? str(form, "file3") : ""].filter(Boolean),
     }, verificationSecrets(env));
     revalidatePath("/app/verify");
     return { ok: "ส่งแล้ว ทีมงานจะตรวจและแจ้งผลในหน้านี้" };
@@ -134,6 +134,19 @@ export async function submitBankAction(_: FormState, form: FormData): Promise<Fo
     }, verificationSecrets(env));
     revalidatePath("/app/verify");
     return { ok: "ส่งแล้ว ทีมงานจะตรวจและแจ้งผลในหน้านี้" };
+  } catch (e) {
+    return { error: message(e) };
+  }
+}
+
+// brand-14: a VAT-registered partner's tax invoice for one payout line
+export async function taxInvoiceAction(_: FormState, form: FormData): Promise<FormState> {
+  const { actor } = await requireViewer("/app/earnings");
+  const env = await getEnv();
+  try {
+    await submitTaxInvoice(env.DB, actor, str(form, "item"), { number: str(form, "number"), date: str(form, "date"), fileId: str(form, "file") });
+    revalidatePath("/app/earnings");
+    return { ok: "ส่งใบกำกับภาษีแล้ว ทีมงานจะโอนหลังตรวจ" };
   } catch (e) {
     return { error: message(e) };
   }

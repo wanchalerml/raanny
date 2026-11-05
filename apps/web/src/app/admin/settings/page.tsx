@@ -10,7 +10,10 @@ import { reservedCodeAction, settingAction, tierAction } from "../actions";
 
 const EDITABLE: { key: SettingKey; label: string; hint: string }[] = [
   { key: "attribution_days", label: "ลิงก์มีผลกี่วันหลังคลิก (FR-R19)", hint: "1–365 · ต้องตรงกับ attribution_days ฝั่ง Bisedd (brand-08)" },
-  { key: "bind_months", label: "ผูกลูกค้ากี่เดือนหลังซื้อครั้งแรก (FR-R19)", hint: "เว้นว่าง = ไม่จำกัด (brand-07)" },
+  { key: "bind_months", label: "ผูกลูกค้ากี่เดือนหลังซื้อครั้งแรก (FR-R19)", hint: "เว้นว่าง = ไม่จำกัด · 12 ตาม brand-07 (ลูกค้าที่ผูกไปแล้วใช้วันสิ้นสุดเดิม)" },
+  { key: "payout_hold_days", label: "ค่าคอมโอนได้กี่วันหลังวันปิดยอด", hint: "0–90 · 30 ตาม brand-06 (รายการปรับยอดโอนได้ทันที)" },
+  { key: "min_payout_satang", label: "ยอดโอนขั้นต่ำต่อครั้ง (สตางค์)", hint: "50000 = 500 บาท (brand-15) · ต่ำกว่านี้รอรอบถัดไป" },
+  { key: "negative_alert_days", label: "แจ้งเตือนยอดติดลบค้างเกินกี่วัน", hint: "1–365 · 90 ตาม brand-06 (แจ้งในหน้าเจ้าหน้าที่ ไม่ทวงเงินคืน)" },
   { key: "partner_signup", label: "การรับสมัครพาร์ทเนอร์", hint: "closed / staff_only / open — open หลังนักกฎหมายตรวจเท่านั้น (R6)" },
   { key: "count_test_sales", label: "นับยอดซื้อโหมดทดสอบ", hint: "true / false — true เฉพาะตอนทดสอบกับ Bisedd" },
 ];

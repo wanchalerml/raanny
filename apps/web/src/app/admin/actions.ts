@@ -137,6 +137,9 @@ const SETTING_PARSE: Partial<Record<SettingKey, (raw: string) => unknown>> = {
   bind_months: (r) => { if (r.trim() === "") return null; const n = Number(r); if (!Number.isInteger(n) || n < 1 || n > 120) throw new Error("1–120 เดือน หรือเว้นว่าง = ไม่จำกัด"); return n; },
   partner_signup: (r) => { if (!["closed", "staff_only", "open"].includes(r)) throw new Error("closed / staff_only / open"); return r; },
   count_test_sales: (r) => r === "true",
+  payout_hold_days: (r) => { const n = Number(r); if (!Number.isInteger(n) || n < 0 || n > 90) throw new Error("0–90 วัน"); return n; },
+  min_payout_satang: (r) => { const n = Number(r); if (!Number.isInteger(n) || n < 100 || n > 10_000_000) throw new Error("100–10,000,000 สตางค์ (1–100,000 บาท)"); return n; },
+  negative_alert_days: (r) => { const n = Number(r); if (!Number.isInteger(n) || n < 1 || n > 365) throw new Error("1–365 วัน"); return n; },
 };
 
 export async function settingAction(_: FormState, f: FormData): Promise<FormState> {

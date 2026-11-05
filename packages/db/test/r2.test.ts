@@ -94,7 +94,9 @@ describe("R2 e2e: click → sign-up → purchase → refund shows in the statist
     const funnel = await myFunnel(db, p, "2026-11-10", "2026-11-10");
     expect(funnel).toEqual([{ day: "2026-11-10", key: linkId, clicks: 1, unique_clicks: 1, signups: 1, first_purchases: 1, sales_satang: 99_000, refunds_satang: 9_000, commission_satang: 0 }]);
     const customers = await myCustomers(db, p);
-    expect(customers).toEqual([{ customer_ref: cus(1), n: 1, via: "link", link_slug: "ep3", signup_day: "2026-11-10", first_purchase_day: "2026-11-10", net_sales_satang: 90_000, bound_until: null, is_self: false }]);
+    expect(customers).toEqual([{ customer_ref: cus(1), n: 1, via: "link", link_slug: "ep3", signup_day: "2026-11-10", first_purchase_day: "2026-11-10", net_sales_satang: 90_000, bound_until: expect.any(Number), is_self: false }]);
+    // brand-07 (0009): bound 12 months from the first purchase
+    expect(new Date(customers[0].bound_until!).toISOString().slice(0, 10)).toBe("2027-11-10");
     const sale = await db.prepare(`SELECT status, refunded_satang, partner_id FROM sales`).first();
     expect(sale).toEqual({ status: "pooled", refunded_satang: 9_000, partner_id: p.partnerId });
     const audit = await db.prepare(`SELECT action FROM audit_log WHERE action IN ('customer.attributed','sale.recorded','refund.recorded') ORDER BY id`).all();

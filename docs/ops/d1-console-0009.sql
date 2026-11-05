@@ -1,0 +1,13 @@
+INSERT INTO settings (key, value, effective_from, note) VALUES ('payout_hold_days', '30', 1793898000000, 'brand-06 · commission is payable this many days after its close day (adjustments at once)'), ('min_payout_satang', '50000', 1793898000000, 'brand-15 · 500 baht · below this the balance waits for the next run'), ('negative_alert_days', '90', 1793898000000, 'brand-06 · flag a balance that stays below zero this long (no collection)'), ('bind_months', '12', 1793898000000, 'brand-07 · 12 months from the first purchase (customers bound before keep their end)'), ('anomaly_hold', '{"min_satang":1000000,"multiple":5,"lookback_days":30,"new_partner_days":7}', 1793898000000, 'FR-R27 + brand-24 · younger than new_partner_days: min_satang alone');
+PRAGMA defer_foreign_keys = on;
+CREATE TABLE files_copy AS SELECT * FROM files;
+DROP TABLE files;
+CREATE TABLE files ( id TEXT PRIMARY KEY, partner_id TEXT NOT NULL REFERENCES partners (id), purpose TEXT NOT NULL CHECK (purpose IN ('id_card', 'selfie', 'company_cert', 'director_id', 'bank_book', 'vat_cert', 'tax_invoice')), r2_key TEXT NOT NULL UNIQUE, content_type TEXT NOT NULL CHECK (content_type IN ('image/jpeg', 'image/png', 'application/pdf')), size_bytes INTEGER NOT NULL CHECK (size_bytes BETWEEN 1 AND 5242880), created_at INTEGER NOT NULL ) STRICT;
+INSERT INTO files (id, partner_id, purpose, r2_key, content_type, size_bytes, created_at) SELECT id, partner_id, purpose, r2_key, content_type, size_bytes, created_at FROM files_copy;
+DROP TABLE files_copy;
+CREATE INDEX files_partner ON files (partner_id, purpose);
+ALTER TABLE payout_items ADD COLUMN tax_invoice_no TEXT CHECK (tax_invoice_no IS NULL OR length(tax_invoice_no) BETWEEN 1 AND 40);
+ALTER TABLE payout_items ADD COLUMN tax_invoice_date TEXT CHECK (tax_invoice_date IS NULL OR length(tax_invoice_date) = 10);
+ALTER TABLE payout_items ADD COLUMN tax_invoice_file_id TEXT REFERENCES files (id);
+ALTER TABLE payout_items ADD COLUMN tax_invoice_at INTEGER;
+INSERT INTO d1_migrations (name, applied_at) VALUES ('0009_kool_answers.sql', CURRENT_TIMESTAMP);

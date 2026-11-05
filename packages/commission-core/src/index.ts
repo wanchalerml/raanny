@@ -127,17 +127,19 @@ export type HoldInput = {
   multiple: number;
   firstCommission: boolean;
   disputeOpen: boolean;
+  /** brand-24: a partner younger than `new_partner_days` has no average yet — the pool is large at minSatang alone */
+  newPartner?: boolean;
 };
 
 /**
  * FR-R27: why a paid pool waits for a person before payout, or null. Calculated in full either way.
  * Large = pool ≥ minSatang and ≥ multiple × the average daily pool of the lookback days (days without a pool
- * count as 0).
+ * count as 0). A new partner's pool is large at minSatang alone (brand-24).
  */
 export function holdReason(h: HoldInput): string | null {
   const reasons: string[] = [];
   const avg = h.previousPoolsSatang.reduce((n, v) => n + v, 0) / Math.max(h.lookbackDays, 1);
-  if (h.poolSatang >= h.minSatang && h.poolSatang >= h.multiple * avg) reasons.push("large");
+  if (h.poolSatang >= h.minSatang && (h.newPartner || h.poolSatang >= h.multiple * avg)) reasons.push("large");
   if (h.firstCommission) reasons.push("first");
   if (h.disputeOpen) reasons.push("dispute");
   return reasons.length ? reasons.join(",") : null;

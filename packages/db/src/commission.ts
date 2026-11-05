@@ -147,13 +147,15 @@ export async function closePartnerDay(db: D1Database, actor: Actor, partnerId: s
 
   let held: string | null = null;
   if (r.commissionSatang > 0) {
-    const hold = (await getSetting<{ min_satang: number; multiple: number; lookback_days: number }>(db, actor, "anomaly_hold", now))
+    const hold = (await getSetting<{ min_satang: number; multiple: number; lookback_days: number; new_partner_days?: number }>(db, actor, "anomaly_hold", now))
       ?? { min_satang: 1_000_000, multiple: 5, lookback_days: 30 };
-    const [before, first] = await db.batch<{ n: number }>([
+    const [before, first, age] = await db.batch<{ n: number }>([
       db.prepare(`SELECT coalesce(sum(amount_satang), 0) AS n FROM sales WHERE partner_id = ? AND sale_date BETWEEN ? AND ? AND status <> 'void'`)
         .bind(partnerId, addDays(day, -hold.lookback_days), addDays(day, -1)),
       db.prepare(`SELECT count(*) AS n FROM ledger_entries WHERE partner_id = ? AND kind = 'commission'`).bind(partnerId),
+      db.prepare(`SELECT created_at AS n FROM partners WHERE id = ?`).bind(partnerId),
     ]);
+    const joined = bkkDate(Number(age.results[0]?.n ?? 0));
     const paid = new Set(r.commissioned);
     held = holdReason({
       poolSatang: r.poolSatang,
@@ -164,6 +166,7 @@ export async function closePartnerDay(db: D1Database, actor: Actor, partnerId: s
       multiple: hold.multiple,
       firstCommission: Number(first.results[0]?.n ?? 0) === 0,
       disputeOpen: pool.some((s) => paid.has(s.id) && s.dispute_status === "open"),
+      newPartner: hold.new_partner_days != null && day < addDays(joined, hold.new_partner_days),
     });
   }
 

@@ -100,6 +100,13 @@ describe("rules around the examples", () => {
     expect(holdReason({ ...base, poolSatang: 100_000, firstCommission: true, disputeOpen: true })).toBe("first,dispute");
   });
 
+  it("brand-24 a partner younger than 7 days is held at the minimum alone", () => {
+    const base = { poolSatang: 1_000_000, previousPoolsSatang: [9_000_000], lookbackDays: 30, minSatang: 1_000_000, multiple: 5, firstCommission: false, disputeOpen: false };
+    expect(holdReason(base)).toBeNull();
+    expect(holdReason({ ...base, newPartner: true })).toBe("large");
+    expect(holdReason({ ...base, newPartner: true, poolSatang: 999_999 })).toBeNull();
+  });
+
   it("validates schedules an admin enters (FR-R25)", () => {
     expect(scheduleProblems(FIRST_SCHEDULE)).toEqual([]);
     expect(scheduleProblems({ tiers: [[100_000, 500], [50_000, 1_000]], minSatang: 100_000, carryDays: 30 })).toContain("ช่วงต้องเรียงจากน้อยไปมากและไม่ซ้ำ");

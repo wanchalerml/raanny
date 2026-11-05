@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { biseddLinkStatus, commissionOverview, getSetting, hasRole } from "@raanny/db";
+import { biseddLinkStatus, commissionOverview, getSetting, hasRole, longNegativeBalances, payoutRules } from "@raanny/db";
 import { baht } from "@/lib/stats";
 import { ActionForm } from "@/components/action-form";
 import { releaseAction } from "./actions";
@@ -19,6 +19,8 @@ export default async function AdminHome() {
   ]);
   const link = hasRole(actor, "reviewer") ? await biseddLinkStatus(DB, actor) : null;
   const money = hasRole(actor, "reviewer") ? await commissionOverview(DB, actor) : null;
+  // brand-06: balances below zero for a long time (refunds after payout) — a flag, nothing is collected
+  const negative = hasRole(actor, "admin") ? await longNegativeBalances(DB, actor, (await payoutRules(DB, actor)).negative_alert_days) : [];
   const td = "px-2 py-1";
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
@@ -33,6 +35,12 @@ export default async function AdminHome() {
           <a href="/admin/settings" className="underline">ค่าตั้งและชุดอัตรา</a>
           <a href="/admin/report" className="underline">รายงานกำไร</a>
         </p>
+      )}
+      {negative.length > 0 && (
+        <div className="mt-4 rounded-lg bg-amber-50 p-4 text-sm text-amber-900">
+          <p className="font-semibold">ยอดติดลบค้างนาน (brand-06 · ไม่ทวงเงินคืน ตรวจว่าควรปรับยอดหรือไม่)</p>
+          <ul className="mt-1">{negative.map((n) => <li key={n.partner_id}>{n.display_name}: {baht(n.balance_satang)} บาท ตั้งแต่ {n.negative_since}</li>)}</ul>
+        </div>
       )}
       <p className="mt-4 text-slate-700">การรับสมัครพาร์ทเนอร์: <span className="font-mono">{signup}</span> · นับยอดซื้อโหมดทดสอบ: <span className="font-mono">{String(testSales ?? false)}</span></p>
 

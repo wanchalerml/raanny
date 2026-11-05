@@ -109,6 +109,37 @@ export async function addAdjustment(db: D1Database, actor: Actor, partnerId: str
 }
 
 /** FR-R11/R47: words nobody may take as a code. */
+/**
+ * brand-06: partners whose balance has stayed below zero for more than `negative_alert_days` (refunds after payout
+ * that new commission has not covered). Shown to the admin; nothing is collected from the partner.
+ */
+export async function longNegativeBalances(
+  db: D1Database, actor: Actor, alertDays: number, now: number = Date.now(),
+): Promise<{ partner_id: string; display_name: string; balance_satang: number; negative_since: string }[]> {
+  requireRole(actor, "admin");
+  const { results: neg } = await db
+    .prepare(`SELECT l.partner_id, p.display_name, sum(l.amount_satang) AS balance FROM ledger_entries l JOIN partners p ON p.id = l.partner_id GROUP BY l.partner_id HAVING sum(l.amount_satang) < 0`)
+    .all<{ partner_id: string; display_name: string; balance: number }>();
+  const out: { partner_id: string; display_name: string; balance_satang: number; negative_since: string }[] = [];
+  const today = bkkDate(now);
+  for (const p of neg) {
+    const { results } = await db
+      .prepare(`SELECT entry_date, amount_satang FROM ledger_entries WHERE partner_id = ? ORDER BY entry_date, created_at`)
+      .bind(p.partner_id)
+      .all<{ entry_date: string; amount_satang: number }>();
+    let sum = 0;
+    let since = "";
+    for (const e of results) {
+      const was = sum;
+      sum += e.amount_satang;
+      if (sum < 0 && was >= 0) since = e.entry_date;
+    }
+    const days = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${since}T00:00:00Z`)) / 86_400_000;
+    if (since && days > alertDays) out.push({ partner_id: p.partner_id, display_name: p.display_name, balance_satang: p.balance, negative_since: since });
+  }
+  return out;
+}
+
 export async function addReservedCode(db: D1Database, actor: Actor, code: string, reason: string, now: number = Date.now()): Promise<void> {
   requireRole(actor, "admin");
   const c = code.trim().toUpperCase();

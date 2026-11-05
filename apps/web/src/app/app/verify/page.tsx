@@ -75,7 +75,9 @@ export default async function VerifyPage() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <FileUpload name="file1" purpose="company_cert" label="หนังสือรับรองบริษัท (ไม่เกิน 6 เดือน)" />
                   <FileUpload name="file2" purpose="director_id" label="บัตรประชาชนกรรมการผู้มีอำนาจ" />
+                  <FileUpload name="file3" purpose="vat_cert" label="ภ.พ.20 (เฉพาะเมื่อจดทะเบียนภาษีมูลค่าเพิ่ม)" />
                 </div>
+                <p className="text-xs text-slate-500">จด VAT: ได้ค่าคอม + VAT 7% และต้องส่งใบกำกับภาษีในนามบริษัท แฮชบีเอ็กซ์ โกลบอล จำกัด ก่อนโอนแต่ละรอบ (หน้าค่าคอมและการโอน)</p>
               </>
             ) : (
               <KycIndividualFields />

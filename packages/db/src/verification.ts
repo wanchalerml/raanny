@@ -7,7 +7,8 @@ import { newId } from "./ids";
 // R4 part 1 (docs/SPEC.md FR-R05–R09, docs/SPEC-D1.md FR-R63–R64): who the partner is and where the money goes.
 // A partner becomes `verified` (payable) when the latest identity check AND the latest bank account are approved.
 
-export const FILE_PURPOSES = ["id_card", "selfie", "company_cert", "director_id", "bank_book"] as const;
+// 0009 (brand-14): vat_cert = ภ.พ.20 of a VAT-registered partner · tax_invoice = their tax invoice for a payout line
+export const FILE_PURPOSES = ["id_card", "selfie", "company_cert", "director_id", "bank_book", "vat_cert", "tax_invoice"] as const;
 export type FilePurpose = (typeof FILE_PURPOSES)[number];
 export const FILE_TYPES = ["image/jpeg", "image/png", "application/pdf"] as const;
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -77,7 +78,8 @@ export async function openFile(
     .first<{ partner_id: string; r2_key: string; content_type: string; purpose: string }>();
   if (!row) return null;
   const owner = actor.kind === "partner" && actor.partnerId === row.partner_id;
-  if (!owner && !hasRole(actor, "reviewer")) return null;
+  // brand-14: a payout approver checks the partner's tax invoice before recording the transfer
+  if (!owner && !hasRole(actor, "reviewer") && !(row.purpose === "tax_invoice" && hasRole(actor, "payout_approver"))) return null;
   await auditStatement(db, actor, "file.view", { table: "files", id: fileId }, { purpose: row.purpose }, now).run();
   return { r2Key: row.r2_key, contentType: row.content_type, purpose: row.purpose };
 }
@@ -101,7 +103,7 @@ export type KycInput = {
   /** juristic only, "00000" = head office */
   branchCode?: string | null;
   vatRegistered?: boolean;
-  /** individual: [id_card, selfie] · juristic: [company_cert, director_id] */
+  /** individual: [id_card, selfie] · juristic: [company_cert, director_id] (+ vat_cert when VAT-registered, brand-14) */
   fileIds: string[];
 };
 
@@ -133,7 +135,9 @@ export async function submitKyc(
     branch = (input.branchCode ?? "").replace(/\D/g, "").padStart(5, "0");
     if (!/^\d{5}$/.test(branch)) throw new DbInputError("รหัสสาขาต้องเป็นตัวเลข 5 หลัก (00000 = สำนักงานใหญ่)");
   }
-  await requireOwnFiles(db, partnerId, input.fileIds, juristic ? ["company_cert", "director_id"] : ["id_card", "selfie"]);
+  const vat = juristic && input.vatRegistered === true;
+  if (vat && input.fileIds.length < 3) throw new DbInputError("จดทะเบียนภาษีมูลค่าเพิ่ม: แนบ ภ.พ.20 ด้วย");
+  await requireOwnFiles(db, partnerId, input.fileIds, juristic ? (vat ? ["company_cert", "director_id", "vat_cert"] : ["company_cert", "director_id"]) : ["id_card", "selfie"]);
   const hash = await taxIdHmac(taxIdHmacKey, taxId);
   const taken = await db
     .prepare(`SELECT 1 AS x FROM partner_kyc WHERE tax_id_hash = ? AND partner_id <> ? AND status IN ('pending', 'approved')`)
@@ -149,7 +153,7 @@ export async function submitKyc(
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(id, partnerId, p.type, legalName, await encryptField(dataKeys, taxId), hash, taxId.slice(-4), branch, address,
-        juristic && input.vatRegistered ? 1 : 0, JSON.stringify(input.fileIds), now),
+        vat ? 1 : 0, JSON.stringify(input.fileIds), now),
     ...recomputeVerified(db, partnerId, now),
     auditStatement(db, actor, "kyc.submit", { table: "partner_kyc", id }, { type: p.type, tax_id_last4: taxId.slice(-4), juristic }, now),
   ]);

@@ -34,7 +34,11 @@ describe("FR-R47 settings", () => {
   it("are seeded with the spec defaults", async () => {
     expect(await getSetting(db, partnerA, "carry_days")).toBe(30);
     expect(await getSetting(db, partnerA, "attribution_days")).toBe(30);
-    expect(await getSetting(db, partnerA, "bind_months")).toBeNull();
+    expect(await getSetting(db, partnerA, "bind_months", NOV3)).toBeNull();
+    // 0009 (brand-07, KOOL for Kelvin 5 Nov 2569): 12 months from 2026-11-06
+    expect(await getSetting(db, partnerA, "bind_months", Date.parse("2026-11-05T17:00:00Z"))).toBe(12);
+    expect(await getSetting(db, partnerA, "payout_hold_days", Date.parse("2026-11-05T17:00:00Z"))).toBe(30);
+    expect(await getSetting(db, partnerA, "min_payout_satang", Date.parse("2026-11-05T17:00:00Z"))).toBe(50_000);
     expect(await getSetting(db, partnerA, "refund_policy")).toBe("deduct_next");
     expect(await getSetting<{ min_satang: number }>(db, partnerA, "anomaly_hold")).toMatchObject({ min_satang: 1000000 });
     expect(await getSetting(db, partnerA, "carry_days", NOV3 - 1)).toBeUndefined();
