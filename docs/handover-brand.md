@@ -25,7 +25,7 @@
 - 4 พ.ย.: สาเหตุที่แชทก่อนเข้า repo ไม่ได้ = **repo raanny ยังไม่ถูกสร้างบน GitHub** (404 ใน Chrome ของ Kelvin) · แชทเลขาเปิดหน้า github.com/new ให้ Kelvin สร้าง (Private ว่าง) + เพิ่ม raanny ในสิทธิ์แอป Claude (Only select repositories, Kelvin สั่ง save) แล้ว push จาก bundle ได้ทันทีในแชทเดิม ไม่ต้องเปิดแชทใหม่
 - ตัดสินแล้ว 3 พ.ย.: คิดค่าคอม**ทั้งยอด** · ยอดไม่ถึง 1,000 ยกไปรวม**ภายใน 30 วัน นับทีละยอด** (แทน "ไม่หมดอายุ") · **รวมยอดซื้อส่วนตัว**ของพาร์ทเนอร์ (แทน "ไม่นับ") · เกณฑ์พักจ่าย ≥ 10,000 บาท และ ≥ 5 เท่าค่าเฉลี่ย 30 วัน
 
-- **ops (5 พ.ย.):** `/api/healthz` บอก schema (main `813b2fc`) · branch `ops-cron` รออนุมัติ merge: cron ทำทุกขั้นแม้ขั้นก่อนล้ม + healthz บอกสถานะงาน (ปิดยอดล่าสุด/ตรวจทาน/inbox/รอบจ่าย ไม่มีชื่อหรือยอดเงิน) · งานตั้งเวลา send_later `trig_0149yECX9q2Cu6vsiqjtGbmT` 5 พ.ย. 17:40 UTC ตรวจปิดยอดคืนแรก (ผูกแชท session_01PtNUjoJze1ZNiYEUyvznZ4)
+- **ops (5 พ.ย.):** `/api/healthz` บอก schema (main `813b2fc`) · **`ops-cron` merge แล้ว (Kelvin อนุมัติ, main `a2b7b6f`, healthz มี `jobs` แล้ว 15:19 UTC)**: cron ทำทุกขั้นแม้ขั้นก่อนล้ม + healthz บอกสถานะงาน (ปิดยอดล่าสุด/ตรวจทาน/inbox/รอบจ่าย ไม่มีชื่อหรือยอดเงิน) · งานตั้งเวลา send_later `trig_0149yECX9q2Cu6vsiqjtGbmT` 5 พ.ย. 17:40 UTC ตรวจปิดยอดคืนแรก (ผูกแชท session_01PtNUjoJze1ZNiYEUyvznZ4)
 
 ## 3) งานค้าง / รอ Kelvin
 - หน้างานค้าง https://claude.ai/artifact/38DSNke8yvnGcQETHjHJUA (`chat == "brand"`, id `brand-01…15`) · แผนงาน https://claude.ai/artifact/1vwRdNWazsQyHfFAKvvD5q doc `brand-raanly`
