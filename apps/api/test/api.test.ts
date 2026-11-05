@@ -61,7 +61,7 @@ describe("raanny-api basics", () => {
   it("answers the health check as JSON that cannot run in a browser", async () => {
     const res = await worker.fetch(new Request("https://raanny.bisedd.com/api/healthz"), env);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, service: "raanny-api" });
+    expect(await res.json()).toEqual({ ok: true, service: "raanny-api", schema: { latest: "0007", missing: [], recorded: null } });
     expect(res.headers.get("content-type")).toMatch(/^application\/json/);
     expect(res.headers.get("content-security-policy")).toBe("default-src 'none'; frame-ancestors 'none'");
     expect(res.headers.get("set-cookie")).toBeNull();
@@ -318,5 +318,13 @@ describe("R4 pay run in the cron: IC-05 pricing and IC-06 paid (fake Bisedd)", (
     const paid = calls.find((c) => c.url.endsWith(`/partner/v1/payouts/${run.items[0].id}/paid`));
     expect(JSON.parse(paid!.body)).toMatchObject({ bank_ref: "SCB-REF-1", amount_satang: 48500 });
     expect((await payoutRuns(db, staff))[0].items[0].sync_error).toBeNull();
+  });
+});
+
+describe("ops: /api/healthz reports which migrations really ran", () => {
+  it("names the tables that are missing", async () => {
+    await db.prepare(`DROP TABLE payout_items`).run();
+    const body = (await (await worker.fetch(new Request("https://raanny.bisedd.com/api/healthz"), env)).json()) as { schema: { latest: string; missing: string[] } };
+    expect(body.schema).toMatchObject({ latest: "0005", missing: ["0006:payout_items"] });
   });
 });

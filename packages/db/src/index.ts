@@ -12,6 +12,7 @@ export * from "./kit";
 export * from "./links";
 export * from "./partners";
 export * from "./payouts";
+export * from "./schema";
 export * from "./settings";
 export * from "./staff";
 export * from "./time";

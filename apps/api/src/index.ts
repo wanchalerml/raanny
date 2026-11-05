@@ -1,7 +1,7 @@
 // raanny-api Worker (docs/SPEC-D1.md): Bisedd's code lookup (IC-02) and webhooks (IC-03), the nightly comparison
 // with Bisedd (IC-04, FR-R56) and the cron jobs (FR-R60–R62). Every database call goes through @raanny/db.
 import {
-  actorForSession, applyPricing, bkkDate, createPayoutBatch, dataKeysFromEnv, draftBatchesToPrice, markSynced, PAY_RUN_HOUR_BKK,
+  actorForSession, schemaStatus, applyPricing, bkkDate, createPayoutBatch, dataKeysFromEnv, draftBatchesToPrice, markSynced, PAY_RUN_HOUR_BKK,
   pendingBiseddSync, recordPriceError, KIT_KINDS, KIT_TYPES, MAX_KIT_BYTES, newKitKey, openKitAsset, recordKitAsset, hasRole, FILE_PURPOSES, FILE_TYPES, getSessionUser, lookupCodeForBisedd, MAX_FILE_BYTES, newFileKey, openFile, recordFile, previousDay, processInboundEvents, queueCloseDays, rateLimit, reconcileDay, recordInboundEvent,
   recordReconcileError, runCloses, sha256Hex, type Actor, type D1Database, type Envelope, envelopeProblem,
 } from "@raanny/db";
@@ -250,7 +250,9 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/api/healthz" && request.method === "GET") {
-      return json({ ok: true, service: "raanny-api" });
+      // which migrations really ran (table names only), so a deploy can be checked from outside
+      const schema = await schemaStatus(env.DB).catch(() => null);
+      return json({ ok: true, service: "raanny-api", schema });
     }
     const code = url.pathname.match(/^\/api\/v1\/codes\/([^/]{1,100})$/);
     if (code && request.method === "GET") return codeLookup(request, env, code[1]);
