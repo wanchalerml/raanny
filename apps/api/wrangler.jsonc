@@ -12,7 +12,7 @@
     {
       "binding": "DB",
       "database_name": "raanny",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "044deb5f-b00b-4001-8096-ff5a327a5691",
       "migrations_dir": "../../migrations"
     }
   ],
