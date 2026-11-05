@@ -8,7 +8,9 @@
 - สมาชิกพาร์ทเนอร์ + รหัสแนะนำ/ลิงก์/QR + สถิติ + ค่าคอมขั้นบันไดรายวัน + เครื่องมือทำคลิป · สินค้า/บริการ (Token, ใบกำกับ, 50 ทวิ) อยู่ที่ Bisedd ในนาม RREVX
 - ไม่ใช่งานแชทนี้: แก้โค้ด repo bisedd (แชท bisedd-backend `session_01K7uRKp2jzMGjXK74KPC7Wk`) · โพสต์ Facebook (ห้าม)
 
-## 2) สถานะ (4 พ.ย. 2569)
+## 2) สถานะ (5 พ.ย. 2569)
+- **5 พ.ย. ขึ้นจริงแล้ว (แชทเลขา KOOL ทำต่อจาก R1, Kelvin อนุมัติ):** https://raanny.bisedd.com · D1 `raanny` `044deb5f-b00b-4001-8096-ff5a327a5691` + R2 `raanny-files` · migration 0001+0002 apply บน D1 จริงแล้ว (ผ่าน Console + แถว `d1_migrations`) · Workers Builds `raanny-web` (root `/apps/web`) + `raanny-api` (root `/apps/api`) deploy อัตโนมัติทุก push main · `staff_roles`: wanchalerml7@gmail.com = admin · **ล็อกอิน Google จริงผ่าน** (พาร์ทเนอร์ "HashBX Official" รหัส LSB85W) · ปุ่ม LINE เอาออกแล้ว (e5f0361) · รายละเอียดทั้งหมด `docs/milestones/R1.md` ท้ายไฟล์
+- **ค้าง R1:** `RAANNY_CLICK_SALT` (Kelvin ใส่ Runtime Secret, brand-19) → ทดสอบคลิก `/p/LSB85W` จริงแล้วนับใน /app/links → สรุปเกณฑ์ผ่าน R1 ให้ Kelvin ตรวจ → R2
 - **สเปกอนุมัติแล้ว** (Kelvin 3 พ.ย.): `docs/SPEC.md` = ส่งออกจาก Claude Doc https://claude.ai/artifact/XXJLrd5ym4Ldof4zqUuCFT (FR-R01–R56, IC-01–IC-11, R0–R6)
 - **สัญญาเชื่อมต่อส่งแชท bisedd-backend แล้ว** (send_message 3 พ.ย.) — ฝั่ง Bisedd ยังไม่เริ่ม/ยังไม่ตอบ
 - **4 พ.ย.: ย้ายไป Cloudflare ฟรีทั้งหมด** (Supabase แผนฟรีเต็ม 2 project, Kelvin ไม่อัปเกรด) → ฉบับแก้ `docs/SPEC-D1.md` Kelvin อนุมัติ (brand-18) · **R0 ทำใหม่บน D1** (`docs/milestones/R0.md`): ทดสอบในแชทผ่านครบ + CI เขียว (run 41854654244) · ยังไม่มี D1/R2 จริง (database_id ใน wrangler เป็นค่าว่าง 000…) · ยังไม่ deploy
@@ -18,11 +20,11 @@
 
 ## 3) งานค้าง / รอ Kelvin
 - หน้างานค้าง https://claude.ai/artifact/38DSNke8yvnGcQETHjHJUA (`chat == "brand"`, id `brand-01…15`) · แผนงาน https://claude.ai/artifact/1vwRdNWazsQyHfFAKvvD5q doc `brand-raanly`
-- เปิดอยู่: brand-01 เครื่องหมายการค้า Raanny/ร้านนี้ · 02 @raanny โซเชียล · 03 สร้าง D1 `raanny` + R2 `raanny-files` แล้วบอก database_id · 04 Workers Builds 2 Worker + DNS · 06–09 นโยบายค่าคอม · 10 นักกฎหมาย · 11 เพจทางการ · 13 ภาษีค่าคอมซื้อส่วนตัว · 14 พาร์ทเนอร์จด VAT · 15 ค่าธรรมเนียมโอน/ปัดเศษ · Q-D1–Q-D3 (SPEC-D1)
-- ปิดแล้ว: brand-05 (ทั้งยอด), brand-12 (นับทีละยอด), brand-16 (repo), brand-17 (HMAC เลขผู้เสียภาษี), brand-18 (อนุมัติฉบับแก้ D1)
+- เปิดอยู่: brand-01 เครื่องหมายการค้า Raanny/ร้านนี้ · 02 @raanny โซเชียล · 19 `RAANNY_CLICK_SALT` · 06–09 นโยบายค่าคอม · 10 นักกฎหมาย · 11 เพจทางการ · 13 ภาษีค่าคอมซื้อส่วนตัว · 14 พาร์ทเนอร์จด VAT · 15 ค่าธรรมเนียมโอน/ปัดเศษ · Q-D1–Q-D3 (SPEC-D1)
+- ปิดแล้ว: brand-05 (ทั้งยอด), brand-12 (นับทีละยอด), brand-16 (repo), brand-17 (HMAC เลขผู้เสียภาษี), brand-18 (อนุมัติฉบับแก้ D1), brand-03 (D1+R2 สร้างแล้ว), brand-04 (Workers Builds + โดเมน)
 
-## 4) การตัดสินใจของ Kelvin
-- **5 พ.ย. 2569 11:39: เข้าสู่ระบบด้วย Google เท่านั้น** (ไม่ใช้ LINE) · OAuth client "Raanny Web" โปรเจกต์ Google Cloud `bisedd` · secret ของ Worker ต้องเป็น Runtime Secret (3 พ.ย. 2569) + กฎห้ามทำ
+## 4) การตัดสินใจของ Kelvin (3 พ.ย. 2569) + กฎห้ามทำ
+- **5 พ.ย. 2569 11:39: เข้าสู่ระบบด้วย Google เท่านั้น** (ไม่ใช้ LINE) · OAuth client "Raanny Web" โปรเจกต์ Google Cloud `bisedd` · secret ของ Worker ต้องเป็น Runtime Secret
 - แบรนด์การตลาดใหม่ + "ให้บริการโดย Bisedd" · พัฒนา platform แยกกัน · ระบบสมาชิก มีรหัสแนะนำ
 - **ชื่อแบรนด์ Raanny ใช้ subdomain บน bisedd.com** (เสนอ `raanny.bisedd.com`) — ยังเป็นแพลตฟอร์มแยก (repo/D1/Worker ของตัวเอง) แค่ผูกโดเมน
 - คุกกี้: Bisedd ตั้ง `bisedd_src` และ `bisedd_in` ที่ `.bisedd.com` (ดู `apps/web/src/lib/signup-source.ts` `sourceCookieDomain`) เบราว์เซอร์จะส่งมาที่ Raanny ด้วย → **ห้ามอ่าน/เขียน/ลบคุกกี้ `bisedd_*`** · คุกกี้ของ Raanny ตั้งแบบ host-only (ไม่ใส่ domain) · คุกกี้เข้าสู่ระบบของ Bisedd เป็น host-only ของ app.bisedd.com
@@ -59,3 +61,5 @@
 - proxy ของแชทบล็อก `*.supabase.co`, `bisedd.com`, การตรวจโดเมน (RDAP) และบางเว็บ เช่น legardy.com
 - GitHub ผ่าน GitHub MCP (ไม่มี `gh`) · Supabase ผ่าน Supabase MCP · apply_migration ที่มีคำว่า drop (แม้ในคอมเมนต์) จะถูกยกเลิก (ไม่เกี่ยวกับ Raanny แล้ว)
 - คำนวณเงินด้วยสตางค์จำนวนเต็ม: ช่วงค่าคอม `[[0,500],[250000,1000],[500000,1500],[750000,2000],[1000000,2500]]` (สตางค์, basis points) ขั้นต่ำ 100000 สตางค์ · ตรวจแล้ว: 2,490 → 124.50 (ทั้งยอด/ตามช่วง), 6,990 → 1,048.50 / 673.50, 9,999 → 1,999.80 / 1,249.80, 10,000 → 2,500 / 1,250, 20,000 → 5,000 / 3,750
+- 5 พ.ย. (แชทเลขา): **apply migration บน D1 จริง** ไม่มี wrangler token ในแชท → ใช้หน้า Console ของ D1 ใน Chrome: ตัดคอมเมนต์ `--` ให้เป็นบรรทัดเดียว (ช่องเป็น input บรรทัดเดียว คอมเมนต์จะกินส่วนที่เหลือ) ทดสอบกับ sqlite ในเครื่องก่อน → ตั้งค่าด้วย native setter ใน javascript_tool แล้วกด Enter → ต่อท้ายด้วย `CREATE TABLE IF NOT EXISTS d1_migrations(...)` + `INSERT INTO d1_migrations (name) VALUES ('00NN_….sql')` · ผลหลายคำสั่งไม่แสดงตาราง → เช็กด้วย SELECT แยก · migration ใหม่ต้องขอ Kelvin ก่อนเหมือนเดิม
+- 5 พ.ย.: secret ของ Worker ใส่ที่ Settings › **Runtime variables and secrets** › Add variable แล้ว **ติ๊ก Secret** · ใส่ใน Builds › Variables (build-time) หรือเป็น Variable ธรรมดา = ใช้ไม่ได้/ถูก wrangler deploy เขียนทับ · ตรวจเว็บจริงจากแชท: `net.http_get` บน Supabase rrevx (`lqqkbvnceaicqsrmmrku`) แล้วอ่าน `net._http_response`
