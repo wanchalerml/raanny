@@ -26,7 +26,7 @@ export function keyLabel(key: string, links: Map<string, LinkInfo>): string {
 
 export type StatsLine = Omit<FunnelRow, "day" | "key"> & { group: string; label: string };
 
-const ZERO = { clicks: 0, unique_clicks: 0, signups: 0, first_purchases: 0, sales_satang: 0, refunds_satang: 0 };
+const ZERO = { clicks: 0, unique_clicks: 0, signups: 0, first_purchases: 0, sales_satang: 0, refunds_satang: 0, commission_satang: 0 };
 
 /** Sums the per-day-per-link rows into one line per link, platform or day. Special rows (#code, #self) stay apart. */
 export function groupStats(rows: FunnelRow[], view: StatsView, links: Map<string, LinkInfo>): StatsLine[] {
@@ -52,6 +52,7 @@ export function groupStats(rows: FunnelRow[], view: StatsView, links: Map<string
     line.first_purchases += r.first_purchases;
     line.sales_satang += r.sales_satang;
     line.refunds_satang += r.refunds_satang;
+    line.commission_satang += r.commission_satang;
     out.set(group, line);
   }
   const order = (g: string) => (g === "#self" ? 2 : g === "#code" ? 1 : 0);
@@ -63,6 +64,7 @@ export function totalStats(lines: StatsLine[]): Omit<StatsLine, "group" | "label
   return lines.reduce((t, l) => ({
     clicks: t.clicks + l.clicks, unique_clicks: t.unique_clicks + l.unique_clicks, signups: t.signups + l.signups,
     first_purchases: t.first_purchases + l.first_purchases, sales_satang: t.sales_satang + l.sales_satang, refunds_satang: t.refunds_satang + l.refunds_satang,
+    commission_satang: t.commission_satang + l.commission_satang,
   }), { ...ZERO });
 }
 
@@ -74,10 +76,10 @@ function cell(v: string | number): string {
 }
 
 export function statsCsv(rows: FunnelRow[], links: Map<string, LinkInfo>): string {
-  const head = ["day", "source", "platform", "clicks", "unique_clicks", "signups", "first_purchases", "sales_ex_vat_baht", "refunds_ex_vat_baht"];
+  const head = ["day", "source", "platform", "clicks", "unique_clicks", "signups", "first_purchases", "sales_ex_vat_baht", "refunds_ex_vat_baht", "commission_estimate_baht"];
   const lines = rows.map((r) => [
     r.day, keyLabel(r.key, links), links.get(r.key)?.platform ?? "", r.clicks, r.unique_clicks, r.signups, r.first_purchases,
-    (r.sales_satang / 100).toFixed(2), (r.refunds_satang / 100).toFixed(2),
+    (r.sales_satang / 100).toFixed(2), (r.refunds_satang / 100).toFixed(2), (r.commission_satang / 100).toFixed(2),
   ].map(cell).join(","));
   // BOM so Excel opens Thai text as UTF-8
   return "﻿" + [head.join(","), ...lines].join("\r\n") + "\r\n";

@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { canSignUp, getMyPartner, listMyCodes, listMyLinks, myClickDaily } from "@raanny/db";
+import { canSignUp, getMyPartner, listMyCodes, listMyLinks, myClickDaily, myCommission } from "@raanny/db";
 import { ActionForm } from "@/components/action-form";
 import { getEnv } from "@/lib/server/env";
 import { requireViewer } from "@/lib/server/session";
 import { lastDays } from "@/lib/server/landing-view";
 import { BRAND } from "@/lib/brand";
+import { baht } from "@/lib/stats";
 import { onboardAction } from "./actions";
 
 export default async function AppHome() {
@@ -52,7 +53,7 @@ export default async function AppHome() {
     );
   }
   const { from, to } = lastDays(30);
-  const [codes, links, daily] = await Promise.all([listMyCodes(DB, actor), listMyLinks(DB, actor), myClickDaily(DB, actor, from, to)]);
+  const [codes, links, daily, money] = await Promise.all([listMyCodes(DB, actor), listMyLinks(DB, actor), myClickDaily(DB, actor, from, to), myCommission(DB, actor)]);
   const clicks = daily.reduce((n, d) => n + d.clicks, 0);
   const unique = daily.reduce((n, d) => n + d.unique_clicks, 0);
   const primary = codes.find((c) => c.is_primary)?.code;
@@ -65,7 +66,43 @@ export default async function AppHome() {
         <div className="rounded-lg border border-slate-200 p-4"><dt className="text-sm text-slate-500">คลิก 30 วัน</dt><dd className="mt-1 text-xl font-bold">{clicks}</dd></div>
         <div className="rounded-lg border border-slate-200 p-4"><dt className="text-sm text-slate-500">ผู้ชมไม่ซ้ำ 30 วัน</dt><dd className="mt-1 text-xl font-bold">{unique}</dd></div>
       </dl>
-      <p className="mt-6 text-sm text-slate-600">ยอดสมัคร ยอดซื้อ และค่าคอมจะแสดงเมื่อเชื่อมกับ Bisedd แล้ว · {BRAND.noIncomeGuarantee}</p>
+      <h2 className="mt-8 text-xl font-bold">ค่าคอม</h2>
+      <dl className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
+        <div className="rounded-lg border border-slate-200 p-4"><dt className="text-sm text-slate-500">ยอดค่าคอมสะสม (บาท)</dt><dd className="mt-1 text-xl font-bold tabular-nums">{baht(money.balance_satang)}</dd></div>
+        <div className="rounded-lg border border-slate-200 p-4"><dt className="text-sm text-slate-500">รอทีมงานตรวจ (บาท)</dt><dd className="mt-1 text-xl font-bold tabular-nums">{baht(money.held_satang)}</dd></div>
+        <div className="rounded-lg border border-slate-200 p-4"><dt className="text-sm text-slate-500">ยอดซื้อที่รอรวมให้ถึง {baht(money.min_satang)} (บาท)</dt><dd className="mt-1 text-xl font-bold tabular-nums">{baht(money.pool_satang)}</dd></div>
+      </dl>
+      {money.clawback_satang > 0 && <p className="mt-2 text-sm text-slate-600">หักคืนจากการคืนเงินแล้ว {baht(money.clawback_satang)} บาท</p>}
+      {money.pool.length > 0 && (
+        <div className="mt-4">
+          <p className="text-sm font-medium">ยอดซื้อที่ยังรอรวม (ยอดรวมถึง {baht(money.min_satang)} บาทในวันไหนก็คิดค่าคอมทั้งก้อนวันนั้น)</p>
+          <ul className="mt-2 divide-y divide-slate-100 text-sm">
+            {money.pool.map((s, i) => (
+              <li key={`${s.sale_date}-${i}`} className="flex justify-between py-1">
+                <span>ซื้อ {s.sale_date}{s.is_self && " · ซื้อส่วนตัว"}</span>
+                <span className="tabular-nums">{baht(s.amount_satang)} · หมดอายุหลังปิดยอด {s.last_close}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {money.runs.length > 0 && (
+        <div className="mt-4">
+          <p className="text-sm font-medium">ปิดยอดล่าสุด</p>
+          <ul className="mt-2 divide-y divide-slate-100 text-sm">
+            {money.runs.slice(0, 10).map((r) => (
+              <li key={r.close_date} className="flex justify-between py-1">
+                <span>{r.close_date} · ยอด {baht(r.pool_satang)} × {r.rate_bp / 100}%</span>
+                <span className="tabular-nums">{baht(r.commission_satang)}{r.held && " · รอตรวจ"}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="mt-6 text-sm text-slate-600">
+        ปิดยอดทุกเที่ยงคืน: ยอดซื้อก่อน VAT ของลูกค้าที่คุณแนะนำ (รวมที่ซื้อเอง) ถึง 1,000 บาท คิดอัตราตามช่วงทั้งก้อน · ไม่ถึงยกไปรวมได้ 30 วัน
+        · การโอนค่าคอมเปิดเมื่อยืนยันตัวตนและบัญชีธนาคาร · {BRAND.noIncomeGuarantee}
+      </p>
       <Link href="/app/links" className="mt-6 inline-block rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white">ลิงก์และ QR</Link>
     </section>
   );

@@ -1,3 +1,4 @@
+import { clawbackFor } from "@raanny/commission-core";
 import type { D1Database, D1PreparedStatement } from "./d1-types";
 import { DbAuthError, DbInputError, requirePartner, requireRole, type Actor } from "./actor";
 import { auditStatement } from "./audit";
@@ -347,14 +348,32 @@ async function applyRefund(db: D1Database, actor: Actor, row: InboundRow, d: Rec
     return { kind: "ignored", result: "duplicate" };
   }
   const sale = await db
-    .prepare(`SELECT id, partner_id, livemode FROM sales WHERE payment_ref = ?`)
+    .prepare(
+      `SELECT s.id, s.partner_id, s.livemode, s.status, r.id AS run_id, r.rate_bp
+       FROM sales s LEFT JOIN commission_runs r ON r.id = s.commission_run_id WHERE s.payment_ref = ?`,
+    )
     .bind(d.payment_ref)
-    .first<{ id: string; partner_id: string | null; livemode: number }>();
+    .first<{ id: string; partner_id: string | null; livemode: number; status: string; run_id: string | null; rate_bp: number | null }>();
   if (!sale) return { kind: "wait", result: "sale not known yet" };
   const id = newId("r");
+  // FR-R26: a refund of a sale already paid on claws back refund × the rate of that close (R3).
+  const clawback = sale.status === "commissioned" && sale.partner_id && sale.run_id && sale.rate_bp
+    ? clawbackFor(d.amount_ex_vat_satang, sale.rate_bp) : 0;
+  const clawbackStatements: D1PreparedStatement[] = clawback > 0
+    ? [
+        db
+          .prepare(
+            `INSERT INTO ledger_entries (id, partner_id, kind, amount_satang, entry_date, ref_table, ref_id, note, created_by, created_at)
+             SELECT ?, ?, 'clawback', ?, ?, 'refunds', ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM refunds WHERE id = ?)
+             ON CONFLICT (kind, ref_table, ref_id) DO NOTHING`,
+          )
+          .bind(newId("le"), sale.partner_id, -clawback, bkkDate(at), id, `${d.kind} ${d.refund_ref} × ${sale.rate_bp} bp (run ${sale.run_id})`,
+            "inbox", now, id),
+      ]
+    : [];
   return {
     kind: "done",
-    result: `refund ${id}`,
+    result: clawback > 0 ? `refund ${id} clawback ${clawback}` : `refund ${id}`,
     statements: [
       db
         .prepare(
@@ -376,8 +395,9 @@ async function applyRefund(db: D1Database, actor: Actor, row: InboundRow, d: Rec
            WHERE id = ?1`,
         )
         .bind(sale.id, now),
+      ...clawbackStatements,
       auditStatement(db, actor, "refund.recorded", { table: "refunds", id },
-        { event_id: row.event_id, refund_ref: d.refund_ref, sale_id: sale.id, partner_id: sale.partner_id, amount_satang: d.amount_ex_vat_satang, kind: d.kind }, now),
+        { event_id: row.event_id, refund_ref: d.refund_ref, sale_id: sale.id, partner_id: sale.partner_id, amount_satang: d.amount_ex_vat_satang, kind: d.kind, clawback_satang: clawback }, now),
     ],
   };
 }
@@ -512,6 +532,8 @@ export type FunnelRow = {
   first_purchases: number;
   sales_satang: number;
   refunds_satang: number;
+  /** R3: each paid sale's share of its close, (amount − refunds) × rate rounded down — an estimate per link */
+  commission_satang: number;
 };
 
 async function countTestSales(db: D1Database, actor: Actor): Promise<number> {
@@ -524,7 +546,7 @@ export async function myFunnel(db: D1Database, actor: Actor, from: string, to: s
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) throw new DbInputError("วันที่ไม่ถูกต้อง");
   const test = await countTestSales(db, actor);
   const live = `(s.livemode = 1 OR ?4 = 1)`;
-  const [clicks, signups, firsts, sales, refunds] = await db.batch<Record<string, unknown>>([
+  const [clicks, signups, firsts, sales, refunds, commission] = await db.batch<Record<string, unknown>>([
     db.prepare(`SELECT day, link_id AS key, clicks, unique_clicks FROM click_daily WHERE partner_id = ?1 AND day BETWEEN ?2 AND ?3`)
       .bind(partnerId, from, to),
     db.prepare(`SELECT c.signup_day AS day, ${KEY_SQL("c")} AS key, count(*) AS n FROM customers c
@@ -541,13 +563,17 @@ export async function myFunnel(db: D1Database, actor: Actor, from: string, to: s
                 JOIN sales s ON s.id = r.sale_id LEFT JOIN customers c ON c.customer_ref = s.customer_ref
                 WHERE r.partner_id = ?1 AND r.refund_date BETWEEN ?2 AND ?3 AND s.status <> 'void' AND ${live} GROUP BY 1, 2`)
       .bind(partnerId, from, to, test),
+    db.prepare(`SELECT s.sale_date AS day, ${KEY_SQL("c")} AS key, sum((s.amount_satang - s.refunded_satang) * cr.rate_bp / 10000) AS n
+                FROM sales s JOIN commission_runs cr ON cr.id = s.commission_run_id LEFT JOIN customers c ON c.customer_ref = s.customer_ref
+                WHERE s.partner_id = ?1 AND s.sale_date BETWEEN ?2 AND ?3 AND s.status = 'commissioned' AND ${live} GROUP BY 1, 2`)
+      .bind(partnerId, from, to, test),
   ]);
   const rows = new Map<string, FunnelRow>();
   const at = (day: unknown, key: unknown) => {
     const k = `${String(day)}|${String(key ?? "")}`;
     let r = rows.get(k);
     if (!r) {
-      r = { day: String(day), key: String(key ?? ""), clicks: 0, unique_clicks: 0, signups: 0, first_purchases: 0, sales_satang: 0, refunds_satang: 0 };
+      r = { day: String(day), key: String(key ?? ""), clicks: 0, unique_clicks: 0, signups: 0, first_purchases: 0, sales_satang: 0, refunds_satang: 0, commission_satang: 0 };
       rows.set(k, r);
     }
     return r;
@@ -557,6 +583,7 @@ export async function myFunnel(db: D1Database, actor: Actor, from: string, to: s
   for (const r of firsts.results) at(r.day, r.key).first_purchases = Number(r.n);
   for (const r of sales.results) at(r.day, r.key).sales_satang = Number(r.n);
   for (const r of refunds.results) at(r.day, r.key).refunds_satang = Number(r.n);
+  for (const r of commission.results) at(r.day, r.key).commission_satang = Number(r.n);
   return [...rows.values()].sort((a, b) => (a.day === b.day ? a.key.localeCompare(b.key) : a.day.localeCompare(b.day)));
 }
 

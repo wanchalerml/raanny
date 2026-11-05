@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  createPartner, myCustomers, myFunnel, recordClick, setPrimaryCode, setSetting, upsertUser, type Actor,
+  createPartner, myCommission, myCustomers, myFunnel, recordClick, setPrimaryCode, setSetting, upsertUser, type Actor,
 } from "@raanny/db";
 import { freshDb } from "../../../packages/db/test/d1";
 import worker, { type Env } from "../src/index";
@@ -150,7 +150,7 @@ describe("R2 e2e (fake Bisedd): click → sign-up → purchase → refund shows 
     await cron("*/5 * * * *");
     const day = new Date(t + 7 * 3_600_000).toISOString().slice(0, 10);
     expect(await myFunnel(db, p, day, day)).toEqual([
-      { day, key: "", clicks: 1, unique_clicks: 1, signups: 1, first_purchases: 1, sales_satang: 249_000, refunds_satang: 49_000 },
+      { day, key: "", clicks: 1, unique_clicks: 1, signups: 1, first_purchases: 1, sales_satang: 249_000, refunds_satang: 49_000, commission_satang: 0 },
     ]);
     expect((await myCustomers(db, p))[0]).toMatchObject({ n: 1, net_sales_satang: 200_000, via: "link" });
   });
@@ -188,5 +188,33 @@ describe("IC-04 nightly comparison (FR-R56)", () => {
       { day: "2026-11-10", status: "error", detail: JSON.stringify({ error: "Error: Bisedd payments 401" }) },
       { day: "2026-11-11", status: "error", detail: JSON.stringify({ error: "BISEDD_API_URL or BISEDD_PARTNER_API_KEY is not set" }) },
     ]);
+  });
+});
+
+describe("R3 nightly close in the cron (FR-R22, FR-R60)", () => {
+  it("00:10 compares with Bisedd, applies the inbox, then closes yesterday; */5 finishes it", async () => {
+    const p = await partner("a", "KRUA");
+    const paid = "2026-11-10T14:00:00+07:00";
+    for (const e of [
+      event("referral.attributed", { customer_ref: CUS, code: "KRUA", via: "code", click_id: null, signed_up_at: paid }),
+      event("payment.succeeded", { payment_ref: PY, customer_ref: CUS, paid_at: paid, amount_ex_vat_satang: 249_000, vat_satang: 17_430,
+        discount_satang: 0, channel: "card", pack_code: "L", is_auto_topup: false, invoice_no: "X", payer_tax_id_hash: null, livemode: true }),
+    ]) expect((await post(e)).status).toBe(200);
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify({ object: "list", date: "2026-11-10", data: url.includes("/payments")
+      ? [{ payment_ref: PY, customer_ref: CUS, paid_at: paid, amount_ex_vat_satang: 249_000 }] : [] }), { status: 200 })));
+    const night = Date.parse("2026-11-10T17:10:00Z");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(night);
+    try {
+      await cron("10 17 * * *", night);
+      expect(await db.prepare(`SELECT status FROM reconcile_runs`).first()).toEqual({ status: "ok" });
+      const mine = await myCommission(db, p, night);
+      expect(mine).toMatchObject({ balance_satang: 12_450, held_satang: 12_450, pool_satang: 0 });
+      expect(mine.runs[0]).toMatchObject({ close_date: "2026-11-10", rate_bp: 500, commission_satang: 12_450, held: true });
+      await cron("*/5 * * * *", night + 300_000);
+      expect(await db.prepare(`SELECT day, status FROM close_days`).all().then((r) => r.results)).toEqual([{ day: "2026-11-10", status: "done" }]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

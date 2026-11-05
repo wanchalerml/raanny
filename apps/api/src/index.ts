@@ -1,8 +1,8 @@
 // raanny-api Worker (docs/SPEC-D1.md): Bisedd's code lookup (IC-02) and webhooks (IC-03), the nightly comparison
 // with Bisedd (IC-04, FR-R56) and the cron jobs (FR-R60–R62). Every database call goes through @raanny/db.
 import {
-  bkkDate, lookupCodeForBisedd, previousDay, processInboundEvents, rateLimit, reconcileDay, recordInboundEvent,
-  recordReconcileError, sha256Hex, type Actor, type D1Database, type Envelope, envelopeProblem,
+  bkkDate, lookupCodeForBisedd, previousDay, processInboundEvents, queueCloseDays, rateLimit, reconcileDay, recordInboundEvent,
+  recordReconcileError, runCloses, sha256Hex, type Actor, type D1Database, type Envelope, envelopeProblem,
 } from "@raanny/db";
 import { safeEqual, verifySignature } from "./signature";
 
@@ -128,12 +128,18 @@ export default {
     return json({ error: "not_found" }, 404);
   },
 
-  // FR-R60: */5 = the inbox (FR-R62) · 17:10 UTC = 00:10 Bangkok: the nightly comparison, then the inbox again.
-  // R3 adds the daily close here.
+  // FR-R60: */5 = the inbox (FR-R62), then any close still open · 17:10 UTC = 00:10 Bangkok: the nightly comparison
+  // (FR-R56), the inbox, then queue and start the close of the day that just ended (FR-R22, R29). A close that does
+  // not finish in one run (10 partners at a time, Workers Free 10 ms CPU) continues every 5 minutes.
   async scheduled(controller: ScheduledController, env: Env): Promise<void> {
+    const now = Math.max(Date.now(), controller.scheduledTime);
     const log: Record<string, unknown> = { cron: controller.cron, at: controller.scheduledTime };
-    if (controller.cron === "10 17 * * *") log.reconcile = await reconcileYesterday(env, controller.scheduledTime);
-    log.inbox = await processInboundEvents(env.DB, { kind: "system", job: "inbox" }, { now: Math.max(Date.now(), controller.scheduledTime) });
+    const nightly = controller.cron === "10 17 * * *";
+    if (nightly) log.reconcile = await reconcileYesterday(env, controller.scheduledTime);
+    log.inbox = await processInboundEvents(env.DB, { kind: "system", job: "inbox" }, { now });
+    const closer: Actor = { kind: "system", job: "close" };
+    if (nightly) log.queued = await queueCloseDays(env.DB, closer, previousDay(bkkDate(now)), now);
+    log.close = await runCloses(env.DB, closer, { now });
     console.log(JSON.stringify(log));
   },
 } satisfies ExportedHandler<Env>;

@@ -4,6 +4,7 @@ export * from "./bisedd";
 export * from "./auth";
 export * from "./clicks";
 export * from "./codes";
+export * from "./commission";
 export * from "./ids";
 export * from "./links";
 export * from "./partners";

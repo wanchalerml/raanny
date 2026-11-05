@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { requireViewer } from "@/lib/server/session";
 
 export default async function AppLayout({ children }: LayoutProps<"/app">) {
-  const { session, actor } = await requireViewer();
+  const asked = (await headers()).get("x-raanny-path") ?? "/app";
+  const { session, actor } = await requireViewer(asked.startsWith("/app") ? asked : "/app");
   const hasPartner = actor.kind === "partner" && !!actor.partnerId;
   return (
     <div className="mx-auto max-w-3xl px-4 py-6">

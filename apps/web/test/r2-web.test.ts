@@ -8,7 +8,7 @@ const links = new Map<string, LinkInfo>([
   ["l3", { id: "l3", slug: "=cmd", platform: "youtube" }],
 ]);
 const row = (day: string, key: string, o: Partial<FunnelRow> = {}): FunnelRow =>
-  ({ day, key, clicks: 0, unique_clicks: 0, signups: 0, first_purchases: 0, sales_satang: 0, refunds_satang: 0, ...o });
+  ({ day, key, clicks: 0, unique_clicks: 0, signups: 0, first_purchases: 0, sales_satang: 0, refunds_satang: 0, commission_satang: 0, ...o });
 const rows = [
   row("2026-11-10", "l1", { clicks: 5, unique_clicks: 4, signups: 1, first_purchases: 1, sales_satang: 99_000 }),
   row("2026-11-10", "l2", { clicks: 2, unique_clicks: 2 }),
@@ -40,7 +40,7 @@ describe("FR-R40 statistics views", () => {
   it("exports CSV that Excel reads as UTF-8 and cannot run as a formula", () => {
     const csv = statsCsv([row("2026-11-10", "l3", { clicks: 1, sales_satang: 1 })], links);
     expect(csv.startsWith("﻿day,source,")).toBe(true);
-    expect(csv).toContain("2026-11-10,'=cmd · YouTube,youtube,1,0,0,0,0.01,0.00");
+    expect(csv).toContain("2026-11-10,'=cmd · YouTube,youtube,1,0,0,0,0.01,0.00,0.00");
   });
 
   it("keeps the date range sane", () => {

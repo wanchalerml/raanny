@@ -92,7 +92,7 @@ describe("R2 e2e: click → sign-up → purchase → refund shows in the statist
     expect(await run()).toEqual({ processed: 3, done: 3, ignored: 0, waiting: 0, failed: 0 });
 
     const funnel = await myFunnel(db, p, "2026-11-10", "2026-11-10");
-    expect(funnel).toEqual([{ day: "2026-11-10", key: linkId, clicks: 1, unique_clicks: 1, signups: 1, first_purchases: 1, sales_satang: 99_000, refunds_satang: 9_000 }]);
+    expect(funnel).toEqual([{ day: "2026-11-10", key: linkId, clicks: 1, unique_clicks: 1, signups: 1, first_purchases: 1, sales_satang: 99_000, refunds_satang: 9_000, commission_satang: 0 }]);
     const customers = await myCustomers(db, p);
     expect(customers).toEqual([{ customer_ref: cus(1), n: 1, via: "link", link_slug: "ep3", signup_day: "2026-11-10", first_purchase_day: "2026-11-10", net_sales_satang: 90_000, bound_until: null, is_self: false }]);
     const sale = await db.prepare(`SELECT status, refunded_satang, partner_id FROM sales`).first();

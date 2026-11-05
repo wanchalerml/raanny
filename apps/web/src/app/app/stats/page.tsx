@@ -51,7 +51,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/app/stats"
             <tr>
               <th className="px-2 py-2 text-left font-medium">{view === "day" ? "วัน" : view === "platform" ? "แพลตฟอร์ม" : "ที่มา"}</th>
               <th className={th}>คลิก (ไม่ซ้ำ)</th><th className={th}>สมัคร</th><th className={th}>ซื้อครั้งแรก</th>
-              <th className={th}>ยอดซื้อ (บาท)</th><th className={th}>คืนเงิน (บาท)</th><th className={th}>ค่าคอม</th>
+              <th className={th}>ยอดซื้อ (บาท)</th><th className={th}>คืนเงิน (บาท)</th><th className={th}>ค่าคอม* (บาท)</th>
             </tr>
           </thead>
           <tbody>
@@ -63,7 +63,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/app/stats"
                 <td className="px-2 py-2">{l.label}</td>
                 <td className={td}>{l.clicks} ({l.unique_clicks})</td><td className={td}>{l.signups}</td><td className={td}>{l.first_purchases}</td>
                 <td className={td}>{baht(l.sales_satang)}</td><td className={td}>{l.refunds_satang ? baht(l.refunds_satang) : "–"}</td>
-                <td className={`${td} text-slate-400`}>–</td>
+                <td className={td}>{l.commission_satang ? baht(l.commission_satang) : "–"}</td>
               </tr>
             ))}
           </tbody>
@@ -73,7 +73,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/app/stats"
                 <td className="px-2 py-2">รวม</td>
                 <td className={td}>{total.clicks} ({total.unique_clicks})</td><td className={td}>{total.signups}</td><td className={td}>{total.first_purchases}</td>
                 <td className={td}>{baht(total.sales_satang)}</td><td className={td}>{total.refunds_satang ? baht(total.refunds_satang) : "–"}</td>
-                <td className={`${td} text-slate-400`}>–</td>
+                <td className={td}>{total.commission_satang ? baht(total.commission_satang) : "–"}</td>
               </tr>
             </tfoot>
           )}
@@ -82,7 +82,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/app/stats"
       <ul className="list-disc space-y-1 pl-5 text-xs text-slate-500">
         <li>คลิก = คนเปิดลิงก์แนะนำ (ไม่ซ้ำ = นับคนเดิมวันละครั้ง ไม่นับ bot) · สมัคร = องค์กรใหม่ใน Bisedd ที่ใช้รหัสของคุณ</li>
         <li>&quot;รหัสพูด/พิมพ์เอง&quot; = ผู้สมัครพิมพ์รหัสเองโดยไม่ได้กดลิงก์ · &quot;ซื้อส่วนตัว&quot; = องค์กรที่คุณยืนยันว่าเป็นของคุณเอง (นับรวมยอดเหมือนกัน)</li>
-        <li>ค่าคอมจะแสดงเมื่อระบบเริ่มปิดยอดรายวัน · ข้อมูลการซื้อมาจาก Bisedd อาจช้าไม่กี่นาที และตรวจทานกับ Bisedd ทุกคืน</li>
+        <li>*ค่าคอมแยกตามลิงก์เป็นยอดประมาณ (ยอดซื้อของรายการนั้น × อัตราของวันที่ปิดยอด) ยอดที่ได้จริงดูที่หน้าภาพรวม · ข้อมูลการซื้อมาจาก Bisedd อาจช้าไม่กี่นาที และตรวจทานกับ Bisedd ทุกคืน</li>
       </ul>
     </section>
   );

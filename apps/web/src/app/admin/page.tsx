@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { biseddLinkStatus, getSetting, hasRole } from "@raanny/db";
+import { biseddLinkStatus, commissionOverview, getSetting, hasRole } from "@raanny/db";
+import { baht } from "@/lib/stats";
 import { getEnv } from "@/lib/server/env";
 import { requireViewer } from "@/lib/server/session";
 
@@ -15,6 +16,7 @@ export default async function AdminHome() {
     getSetting<string>(DB, actor, "partner_signup"), getSetting<boolean>(DB, actor, "count_test_sales"),
   ]);
   const link = hasRole(actor, "reviewer") ? await biseddLinkStatus(DB, actor) : null;
+  const money = hasRole(actor, "reviewer") ? await commissionOverview(DB, actor) : null;
   const td = "px-2 py-1";
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
@@ -58,6 +60,30 @@ export default async function AdminHome() {
               </table>
             </div>
           )}
+        </section>
+      )}
+      {money && (
+        <section className="mt-8 flex flex-col gap-3">
+          <h2 className="text-xl font-bold">ค่าคอม (R3)</h2>
+          <p className="text-sm text-slate-700">
+            ยอดค้างจ่ายพาร์ทเนอร์ทั้งหมด {baht(money.owed_satang)} บาท · ปิดยอดล่าสุด {money.last_done ? `${money.last_done.day} (${money.last_done.partners} คน)` : "–"}
+            {money.open_days.length > 0 && <> · ยังไม่ปิด: {money.open_days.join(", ")}</>}
+          </p>
+          {money.held.length > 0 && (
+            <table className="w-full text-sm">
+              <thead className="text-left text-slate-600"><tr><th className={td}>วันปิดยอด</th><th className={td}>พาร์ทเนอร์</th><th className={`${td} text-right`}>ยอด</th><th className={`${td} text-right`}>ค่าคอม</th><th className={td}>เหตุที่พัก (FR-R27)</th></tr></thead>
+              <tbody>
+                {money.held.map((h) => (
+                  <tr key={`${h.partner_id}-${h.close_date}`} className="bg-amber-50">
+                    <td className={td}>{h.close_date}</td><td className={td}>{h.display_name}</td>
+                    <td className={`${td} text-right tabular-nums`}>{baht(h.pool_satang)}</td><td className={`${td} text-right tabular-nums`}>{baht(h.commission_satang)}</td>
+                    <td className={td}>{h.held_reason.split(",").map((r) => ({ large: "ยอดสูงผิดปกติ", first: "ค่าคอมครั้งแรก", dispute: "มีข้อโต้แย้ง" })[r] ?? r).join(" · ")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p className="text-xs text-slate-500">การปล่อยยอดที่พักและการจ่ายเงินมาใน R4</p>
         </section>
       )}
       <p className="mt-8 text-sm text-slate-500">เครื่องมือแอดมินอื่นมาใน R5</p>
