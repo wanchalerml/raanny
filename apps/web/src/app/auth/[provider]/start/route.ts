@@ -6,7 +6,7 @@ import { getEnv } from "@/lib/server/env";
 // SPEC-D1 FR-R01a/e/f: start Google or LINE sign-in. ?staff=1 asks for a staff session (Google only).
 export async function GET(request: NextRequest, ctx: { params: Promise<{ provider: string }> }) {
   const { provider } = await ctx.params;
-  if (provider !== "google" && provider !== "line") return new NextResponse("Not found", { status: 404 });
+  if (provider !== "google") return new NextResponse("Not found", { status: 404 }); // FR-R01a: Google only (Kelvin 5 Nov 2569)
   const env = await getEnv();
   const ip = request.headers.get("cf-connecting-ip") ?? "local";
   if (!(await rateLimit(env.DB, `login:${await sha256Hex(ip)}`, 20, 600_000))) {

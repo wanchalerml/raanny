@@ -8,7 +8,7 @@ const ERRORS: Record<string, string> = {
   provider: "เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง",
 };
 
-// SPEC-D1 FR-R01a: Google and LINE only (email sign-in waits for Q-D1).
+// SPEC-D1 FR-R01a: Google only (Kelvin 5 Nov 2569: "ใช้ login ด้วย google เท่านั้น"; LINE removed, email waits for Q-D1).
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const sp = await searchParams;
   const next = typeof sp.next === "string" && sp.next.startsWith("/") && !sp.next.startsWith("//") ? sp.next : "/app";
@@ -23,9 +23,6 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <div className="mt-8 flex flex-col gap-3">
         <a href={`/auth/google/start${q}`} className="rounded-lg border border-slate-300 px-4 py-3 text-center font-semibold hover:bg-slate-50">
           เข้าสู่ระบบด้วย Google
-        </a>
-        <a href={`/auth/line/start${q}`} className="rounded-lg bg-[#06C755] px-4 py-3 text-center font-semibold text-white hover:opacity-90">
-          เข้าสู่ระบบด้วย LINE
         </a>
       </div>
       <p className="mt-10 text-center text-xs text-slate-500">

@@ -14,7 +14,7 @@ function fail(request: NextRequest, reason: string) {
 
 export async function GET(request: NextRequest, ctx: { params: Promise<{ provider: string }> }) {
   const { provider } = await ctx.params;
-  if (provider !== "google" && provider !== "line") return new NextResponse("Not found", { status: 404 });
+  if (provider !== "google") return new NextResponse("Not found", { status: 404 }); // FR-R01a: Google only (Kelvin 5 Nov 2569)
   const env = await getEnv();
   const code = request.nextUrl.searchParams.get("code");
   const stateParam = request.nextUrl.searchParams.get("state");

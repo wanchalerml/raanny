@@ -21,7 +21,8 @@
 - เปิดอยู่: brand-01 เครื่องหมายการค้า Raanny/ร้านนี้ · 02 @raanny โซเชียล · 03 สร้าง D1 `raanny` + R2 `raanny-files` แล้วบอก database_id · 04 Workers Builds 2 Worker + DNS · 06–09 นโยบายค่าคอม · 10 นักกฎหมาย · 11 เพจทางการ · 13 ภาษีค่าคอมซื้อส่วนตัว · 14 พาร์ทเนอร์จด VAT · 15 ค่าธรรมเนียมโอน/ปัดเศษ · Q-D1–Q-D3 (SPEC-D1)
 - ปิดแล้ว: brand-05 (ทั้งยอด), brand-12 (นับทีละยอด), brand-16 (repo), brand-17 (HMAC เลขผู้เสียภาษี), brand-18 (อนุมัติฉบับแก้ D1)
 
-## 4) การตัดสินใจของ Kelvin (3 พ.ย. 2569) + กฎห้ามทำ
+## 4) การตัดสินใจของ Kelvin
+- **5 พ.ย. 2569 11:39: เข้าสู่ระบบด้วย Google เท่านั้น** (ไม่ใช้ LINE) · OAuth client "Raanny Web" โปรเจกต์ Google Cloud `bisedd` · secret ของ Worker ต้องเป็น Runtime Secret (3 พ.ย. 2569) + กฎห้ามทำ
 - แบรนด์การตลาดใหม่ + "ให้บริการโดย Bisedd" · พัฒนา platform แยกกัน · ระบบสมาชิก มีรหัสแนะนำ
 - **ชื่อแบรนด์ Raanny ใช้ subdomain บน bisedd.com** (เสนอ `raanny.bisedd.com`) — ยังเป็นแพลตฟอร์มแยก (repo/D1/Worker ของตัวเอง) แค่ผูกโดเมน
 - คุกกี้: Bisedd ตั้ง `bisedd_src` และ `bisedd_in` ที่ `.bisedd.com` (ดู `apps/web/src/lib/signup-source.ts` `sourceCookieDomain`) เบราว์เซอร์จะส่งมาที่ Raanny ด้วย → **ห้ามอ่าน/เขียน/ลบคุกกี้ `bisedd_*`** · คุกกี้ของ Raanny ตั้งแบบ host-only (ไม่ใส่ domain) · คุกกี้เข้าสู่ระบบของ Bisedd เป็น host-only ของ app.bisedd.com
