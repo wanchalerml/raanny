@@ -9,11 +9,11 @@
 - ไม่ใช่งานแชทนี้: แก้โค้ด repo bisedd (แชท bisedd-backend `session_01K7uRKp2jzMGjXK74KPC7Wk`) · โพสต์ Facebook (ห้าม)
 
 ## 2) สถานะ (5 พ.ย. 2569 ค่ำ — แชท raanny dev session_01PtNUjoJze1ZNiYEUyvznZ4)
-- **เว็บจริง** https://raanny.bisedd.com · D1 `raanny` `044deb5f-b00b-4001-8096-ff5a327a5691` (**migration 0001–0007 ครบ** — `/api/healthz` `schema.latest = 0007`, `missing = []`) · R2 `raanny-files` · Workers Builds `raanny-web` (root `/apps/web`) + `raanny-api` (root `/apps/api`) deploy เองทุก push main · CI เขียวทุก merge · **ไม่มี branch ค้าง** · main ล่าสุด `02dbc94`
+- **เว็บจริง** https://raanny.bisedd.com · D1 `raanny` `044deb5f-b00b-4001-8096-ff5a327a5691` (**migration 0001–0008 ครบ** — `/api/healthz` `schema.latest = 0008`, `missing = []`) · R2 `raanny-files` · Workers Builds `raanny-web` (root `/apps/web`) + `raanny-api` (root `/apps/api`) deploy เองทุก push main · CI เขียวทุก merge · **ไม่มี branch ค้าง** · main ล่าสุด `2d67791` (+ branch `b2-compat` รออนุมัติ)
 - **โค้ด R0–R5 ขึ้นจริงครบ** (รายละเอียด + ผลทดสอบ `docs/milestones/R0.md … R5.md`) · test 107 (commission-core 13 · db 61 · web 19 · api 14)
   - R1 ผ่าน: ล็อกอิน Google เท่านั้น · พาร์ทเนอร์ทดสอบ "HashBX Official" (Kelvin) รหัสหลัก `KELVIN` (LSB85W ใช้ได้) · คลิกจริงจากมือถือนับได้
   - R2 เชื่อม Bisedd (IC-02/03/04) · Secret 3 ตัวของ raanny-api ใส่แล้ว (lookup/webhook ตรวจจากภายนอกแล้ว · partner API key รู้ผลจากตรวจทาน 00:10) · **ทดสอบร่วมกับ Bisedd ถูกข้าม** (Kelvin) · `count_test_sales` = false แล้ว (ในไฟล์ 0004) · `include_test` ฝั่ง Bisedd อาจยังเปิด (แจ้งแชท bisedd-backend แล้ว)
-  - R3 ค่าคอม: ปิดยอด 00:10 ไทยทุกคืน · **คืนแรก 6 พ.ย. 00:10** (ตั้งเวลาตรวจ send_later `trig_0149yECX9q2Cu6vsiqjtGbmT` 17:40 UTC ผูกแชทนี้ — ถ้าย้ายแชท: get_trigger → send_later ใหม่ → delete ของเดิม)
+  - R3 ค่าคอม: ปิดยอด 00:10 ไทยทุกคืน · **คืนแรกผ่าน 6 พ.ย.** (ปิดวันที่ 5 ครบ, ตรวจทาน IC-04 ok = partner API key ใช้ได้) · ไม่มีงานตั้งเวลาค้าง
   - R4 ส่วน 1 ยืนยันตัวตน + บัญชีธนาคาร: Secret `RAANNY_DATA_KEY` + `RAANNY_TAXID_HMAC_KEY` ของ raanny-web ใส่แล้ว (deploy c68d8c02) · `/app/verify` เปิดได้ · **ยังไม่เคยส่งเอกสาร/อัปโหลด R2 จริง**
   - R4 ส่วน 2 รอบจ่าย: โค้ดขึ้นแล้ว · **ค้างที่ "รอ Bisedd คำนวณภาษี" จนกว่า B2 ฝั่ง Bisedd มี** (ส่งรูปแบบ IC-05/06 ให้แชท bisedd-backend แล้ว) · Q8 ยังไม่ตอบ → พาร์ทเนอร์จด VAT ไม่เข้ารอบจ่าย
   - R5 สื่อและแอดมิน: สคริปต์ร่าง 4 ชิ้นรอ Kelvin ตรวจ/เผยแพร่ · ยังไม่มีไฟล์ในคลัง
