@@ -23,6 +23,7 @@
 - ตัดสินแล้ว: คิดค่าคอม**ทั้งยอด** · ยอดไม่ถึง 1,000 ยกไปรวม**ภายใน 30 วัน นับทีละยอด** · **รวมยอดซื้อส่วนตัว** · พักจ่าย ≥ 10,000 บาท และ ≥ 5 เท่าค่าเฉลี่ย 30 วัน (Q-R3-1 รอว่าเฉลี่ยของอะไร) · Google เท่านั้น · กติกาการจ่ายเป็นของ Raanny (หัวข้อ 4)
 
 ## 3) งานค้าง / รอ Kelvin
+- **brand-28 M1 ฐานหลายโปรแกรม (หลัง M0) → หัวข้อ 7 ท้ายไฟล์** (Kelvin อนุมัติแผน Raanny เครือข่ายนักการตลาด 6 พ.ย. https://claude.ai/artifact/VNsTTh5iDZ9RFfpdBbdkWo)
 - หน้างานค้าง https://claude.ai/artifact/38DSNke8yvnGcQETHjHJUA (`chat == "brand"`) · แผนงาน https://claude.ai/artifact/1vwRdNWazsQyHfFAKvvD5q doc `brand-raanly`
 - **ขั้นถัดไปของแต่ละ milestone:**
   - brand-25 R4 ส่วน 1: Kelvin ส่งเอกสารจริงที่ `/app/verify` → อนุมัติที่ `/admin/review` (ทดสอบอัปโหลด R2 จริงครั้งแรก)
@@ -74,3 +75,33 @@
 - คำนวณเงินด้วยสตางค์จำนวนเต็ม: ช่วงค่าคอม `[[0,500],[250000,1000],[500000,1500],[750000,2000],[1000000,2500]]` (สตางค์, basis points) ขั้นต่ำ 100000 สตางค์ · ตรวจแล้ว: 2,490 → 124.50 (ทั้งยอด/ตามช่วง), 6,990 → 1,048.50 / 673.50, 9,999 → 1,999.80 / 1,249.80, 10,000 → 2,500 / 1,250, 20,000 → 5,000 / 3,750
 - 5 พ.ย. (แชทเลขา): **apply migration บน D1 จริง** ไม่มี wrangler token ในแชท → ใช้หน้า Console ของ D1 ใน Chrome: ตัดคอมเมนต์ `--` ให้เป็นบรรทัดเดียว (ช่องเป็น input บรรทัดเดียว คอมเมนต์จะกินส่วนที่เหลือ) ทดสอบกับ sqlite ในเครื่องก่อน → ตั้งค่าด้วย native setter ใน javascript_tool แล้วกด Enter → ต่อท้ายด้วย `CREATE TABLE IF NOT EXISTS d1_migrations(...)` + `INSERT INTO d1_migrations (name) VALUES ('00NN_….sql')` · ผลหลายคำสั่งไม่แสดงตาราง → เช็กด้วย SELECT แยก · migration ใหม่ต้องขอ Kelvin ก่อนเหมือนเดิม
 - 5 พ.ย.: secret ของ Worker ใส่ที่ Settings › **Runtime variables and secrets** › Add variable แล้ว **ติ๊ก Secret** · ใส่ใน Builds › Variables (build-time) หรือเป็น Variable ธรรมดา = ใช้ไม่ได้/ถูก wrangler deploy เขียนทับ · ตรวจเว็บจริงจากแชท: `net.http_get` บน Supabase rrevx (`lqqkbvnceaicqsrmmrku`) แล้วอ่าน `net._http_response`
+
+## 7) M1 ฐานหลายโปรแกรม — คำสั่งสำหรับแชท Raanny dev (Kelvin อนุมัติแผน 6 พ.ย. 2569 02:09 · KOOL เขียน)
+
+แผนเต็ม (Kelvin อนุมัติ): https://claude.ai/artifact/VNsTTh5iDZ9RFfpdBbdkWo · แผนงานเลขา doc `raanny-network` · งานค้าง secretary-60 / brand-28
+**เริ่มได้เมื่อ M0 จบ** (brand-26 รอบจ่ายแรกโอนจริง + 50 ทวิ) — ห้ามแตะ `ledger_entries`/รอบจ่ายระหว่างรอบจ่ายแรกยังไม่ปิด · ทำบน branch `m1-programs` รอ Kelvin merge · apply migration บน prod ต้องขอ Kelvin ตามกติกาเดิม
+
+เป้าหมาย: Raanny รองรับหลาย "โปรแกรม" (ผู้ขาย) ในระบบเดียว โดย Bisedd เป็นโปรแกรมที่ 1 และทุกอย่างที่ทำงานอยู่ตอนนี้ต้องทำงานเหมือนเดิมหลัง migrate
+
+1. **Migration `0009_programs.sql`** (STRICT ทุกตาราง · เงินสตางค์ · เวลา ms UTC)
+   - `programs` — `id TEXT PK` (slug เช่น `bisedd`, `cars-tokens`, `cars-rental`, `delivery`, `tsf-stars`, `tsf-sponsor`, `dinotrak`, `platform-build`, ภายนอก = `ext-<slug>`), `name`, `owner_kind` (`internal`|`external`), `merchant_id` (NULL = ภายใน; ภายนอกชี้ `merchants` ใน M4), `landing_url` (ปลายทางที่ลิงก์ส่งไป รองรับ `{code}` `{rclk}` `{campaign}`), `source_kind` (`bisedd_webhook`|`webhook`|`manual`), `rule_json` (ดูข้อ 3), `attribution_days` (ค่าเริ่ม 30; platform-build 90), `bind_months` (NULL = ไม่จำกัด), `hold_days` (วันพักก่อนจ่าย ค่าเริ่ม 0; ภายนอกใช้ 14), `cap_json` (เพดานต่อคน/เดือน ถ้ามี), `terms_version`, `status` (`draft`|`active`|`paused`), `created_at`, `updated_at`
+   - `program_enrollments` — `(partner_id, program_id)` PK, `status` (`pending`|`approved`|`rejected`|`suspended`), `accepted_terms_version`, `accepted_at`, `approved_by`, `created_at` · โปรแกรมภายในอนุมัติอัตโนมัติเมื่อพาร์ทเนอร์ `verified` และกดยอมรับข้อความของโปรแกรม
+   - เพิ่มคอลัมน์ `program_id TEXT NOT NULL DEFAULT 'bisedd'` ใน `sales` (หรือตารางยอดที่ใช้อยู่), `ledger_entries`, `clicks`, `links` (ลิงก์หนึ่งเส้น = หนึ่งโปรแกรม) · index ตาม (partner_id, program_id, day)
+   - seed แถว `programs` ให้ `bisedd` (rule = ขั้นบันไดชุดปัจจุบันจาก `tier_schedules`) + enrollment ให้พาร์ทเนอร์ที่มีอยู่ทุกคน · ข้อมูลเดิมทั้งหมดได้ `program_id='bisedd'` จาก DEFAULT · ทดสอบ migrate ด้วย sqlite กับ 0001–0008 ก่อน (วิธีเดิมของ KOOL) + test ใน `packages/db/test`
+2. **ลิงก์/การ์ด/QR (FR-R13–R17 ขยาย):** หน้า `/app/links` เลือกโปรแกรมตอนสร้างลิงก์ · `/p/<รหัส>/<ชื่อ>` อ่าน `program_id` ของลิงก์แล้ว redirect ไป `landing_url` ของโปรแกรมพร้อม `ref`/`rclk`/utm · `/p/<รหัส>` (ไม่มีชื่อ) = หน้ารวมที่แสดงปุ่มต่อโปรแกรมที่พาร์ทเนอร์ enrolled · ข้อความ "ผู้แนะนำได้รับค่าตอบแทน" + "ไม่มีการรับประกันรายได้" + ชื่อผู้ขายของโปรแกรมนั้นทุกหน้า
+3. **commission-core รับชุดกติกา** (`rule_json`) 3 แบบ เป็นฟังก์ชันบริสุทธิ์ + unit test ทุกแบบ ผลของ `bisedd` ต้องตรง test เดิม 13 ข้อ:
+   - `tiered` = ของเดิม (ขั้นบันได + ยกยอด 30 วัน + ปิดยอดรายวัน)
+   - `percent` = `{bp, min_payout_satang?}` ต่อยอดทันที (ยอดไม่ถึงขั้นต่ำโอนยกไปรวมรอบหน้า ไม่หมดอายุ)
+   - `fixed` = `{amount_satang, per: 'conversion'|'first_order', split?: [{on:'deposit', bp:5000},{on:'delivery', bp:5000}]}` (platform-build จ่าย 2 งวด)
+   - คืนเงิน/clawback ใช้อัตราของรายการเดิมทุกแบบ · `hold_days` = วันที่รายการเข้า ledger แต่ยังไม่เข้ารอบจ่าย
+4. **Partner API รุ่น 2 (`api_version: "2026-12"`)** เพิ่มเติมจาก IC-03 (ของเดิมยังรับได้ ถือเป็น program=`bisedd`):
+   - ซอง `{id, type, program, created_at, api_version, livemode, data}` · `program` ต้องตรงกับแถวใน `programs` ไม่งั้น 400 + log
+   - type ใหม่ `conversion` `{conversion_ref, customer_ref, code, click_id?, kind: 'lead'|'signup'|'tutorial'|'order', amount_satang, occurred_at}` · `conversion.reversed` `{conversion_ref, reason}`
+   - endpoint `POST /api/v1/events` รับได้ 2 ทาง: `Bisedd-Signature` (secret เดิม) และ `Raanny-Signature` ต่อโปรแกรม (`programs.webhook_secret_ref` → secret ใน env `PROGRAM_SECRET_<SLUG>` ห้ามเก็บค่าใน D1) · กันซ้ำด้วย `id` · โหมดทดสอบ: `livemode=false` ลงตาราง `test_events` ไม่เข้า ledger
+   - แอดมิน `/admin/conversions`: ปุ่ม "ยืนยัน conversion ด้วยมือ" (เลือกโปรแกรม พาร์ทเนอร์ ยอด ชนิด) สำหรับ `source_kind='manual'` (cars-rental, platform-build) ลง `audit_log`
+5. **รอบจ่าย:** รวมยอดคงเหลือทุกโปรแกรมของพาร์ทเนอร์เป็นรายการเดียวต่อวัน (IC-05 item เดียว) · `/app/earnings` แยกยอดต่อโปรแกรม · รายการ `hold_days` ยังไม่ครบไม่เข้ารอบ
+6. **เอกสาร:** เพิ่มหัวข้อ "หลายโปรแกรม" ใน `docs/SPEC.md` เป็น FR-R60+ และ IC-12 (ซอง v2) · `docs/QUESTIONS.md` ถ้าสเปกไม่ชัด (id `brand-<nn>`) · อัปเดตไฟล์นี้หัวข้อ 2
+7. **เกณฑ์ผ่าน M1:** `pnpm lint/typecheck/test` ผ่าน · ปิดยอดคืนหนึ่งบน D1 ในเครื่องให้ผลเท่าเดิมสำหรับ `bisedd` · event v2 ของโปรแกรม `cars-tokens` (percent 2000bp) + `dinotrak` (fixed ฿20) + `platform-build` (fixed split) เข้า ledger ถูกโปรแกรม · event ซ้ำไม่นับซ้ำ · ลิงก์ของโปรแกรม cars ไป `https://rrevx.com/owner?ref={code}&rclk={rclk}` (ปลายทางจริงยืนยันกับแชท cars ตอน M3)
+8. รายงานกลับ: `#m1-ready` ในแชทเลขา พร้อมหมายเลข branch/PR + ผล test · สิ่งที่ต้องรอแชทอื่น (Bisedd ใส่ `program` ใน event = M2) เขียนลงหน้างานค้าง chat `brand`
+
+ห้าม: เปลี่ยนสัญญา IC-01…IC-11 ที่ Bisedd ใช้อยู่ (เพิ่มได้ ลบ/เปลี่ยนไม่ได้) · เก็บ secret ใน D1 · เปิด `partner_signup` ให้คนทั่วไป · จ่ายอัตโนมัติ · ชั้นสอง/ค่าสมัคร/รางวัลตามจำนวนคนชวน (CLAUDE.md ข้อ 5–6)
