@@ -4,7 +4,7 @@ import { auditStatement } from "./audit";
 
 // FR-R47: versioned settings. Reading is open to every signed-in actor (the values are not secret).
 export const SETTING_KEYS = [
-  "attribution_days", "bind_months", "carry_days", "refund_policy", "anomaly_hold", "partner_signup",
+  "attribution_days", "bind_months", "carry_days", "refund_policy", "anomaly_hold", "partner_signup", "count_test_sales",
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 

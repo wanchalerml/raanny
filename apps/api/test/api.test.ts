@@ -1,9 +1,64 @@
-import { describe, expect, it } from "vitest";
-import worker from "../src/index";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createPartner, myCustomers, myFunnel, recordClick, setPrimaryCode, setSetting, upsertUser, type Actor,
+} from "@raanny/db";
+import { freshDb } from "../../../packages/db/test/d1";
+import worker, { type Env } from "../src/index";
+import { hmacSha256Hex, parseSignatureHeader, verifySignature } from "../src/signature";
 
-describe("raanny-api", () => {
+const SECRET = "whsec_test_0123456789abcdef";
+const LOOKUP = "lookup_test_0123456789abcdef";
+const admin: Actor = { kind: "staff", userId: "u-admin", email: "admin@example.test", roles: ["admin"] };
+
+let db: D1Database;
+let dispose: () => Promise<void>;
+let env: Env;
+beforeEach(async () => {
+  ({ db, dispose } = await freshDb());
+  env = {
+    DB: db, FILES: {} as R2Bucket, APP_URL: "https://raanny.bisedd.com", BISEDD_API_URL: "https://api.bisedd.test",
+    BISEDD_WEBHOOK_SECRET: SECRET, RAANNY_LOOKUP_KEY: LOOKUP, BISEDD_PARTNER_API_KEY: "partner_key_test",
+  };
+  await setSetting(db, admin, { key: "partner_signup", value: "open" }, Date.now() - 1000);
+});
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  await dispose();
+});
+
+async function partner(sub: string, code: string): Promise<Actor & { partnerId: string }> {
+  const userId = await upsertUser(db, { provider: "google", sub, email: `${sub}@example.test`, displayName: sub });
+  const { partnerId } = await createPartner(db, { kind: "partner", userId, partnerId: null },
+    { type: "individual", displayName: `Partner ${sub}`, adultConfirmed: true, agreementAccepted: true, email: `${sub}@example.test` });
+  const p = { kind: "partner" as const, userId, partnerId };
+  await setPrimaryCode(db, p, code);
+  return p;
+}
+
+async function signed(body: string, t = Math.floor(Date.now() / 1000), secret = SECRET) {
+  return `t=${t},v1=${await hmacSha256Hex(secret, `${t}.${body}`)}`;
+}
+async function post(event: unknown, header?: string) {
+  const body = JSON.stringify(event);
+  return worker.fetch(new Request("https://raanny.bisedd.com/api/v1/bisedd/events", {
+    method: "POST", body, headers: { "content-type": "application/json", "bisedd-signature": header ?? (await signed(body)) },
+  }), env);
+}
+const lookup = (code: string, key: string | null = LOOKUP) =>
+  worker.fetch(new Request(`https://raanny.bisedd.com/api/v1/codes/${code}`, { headers: key ? { authorization: `Bearer ${key}` } : {} }), env);
+const cron = (c: string, at = Date.now()) => worker.scheduled({ cron: c, scheduledTime: at, noRetry() {} } as ScheduledController, env);
+
+const iso = (ms: number) => new Date(ms + 7 * 3_600_000).toISOString().slice(0, 19) + "+07:00";
+const now = () => Date.now();
+let n = 0;
+const event = (type: string, data: Record<string, unknown>) =>
+  ({ id: `evt_${(++n).toString(16).padStart(32, "0")}`, type, created_at: new Date().toISOString().slice(0, 19) + "Z", api_version: "2026-11-03", data });
+const CUS = "cus_0123456789abcdef01234567";
+const PY = "py_0123456789abcdef0123456789abcdef";
+
+describe("raanny-api basics", () => {
   it("answers the health check as JSON that cannot run in a browser", async () => {
-    const res = await worker.fetch(new Request("https://raanny.bisedd.com/api/healthz"));
+    const res = await worker.fetch(new Request("https://raanny.bisedd.com/api/healthz"), env);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, service: "raanny-api" });
     expect(res.headers.get("content-type")).toMatch(/^application\/json/);
@@ -12,14 +67,126 @@ describe("raanny-api", () => {
   });
 
   it("returns 404 JSON for anything else", async () => {
-    const res = await worker.fetch(new Request("https://raanny.bisedd.com/api/nope", { method: "POST" }));
+    const res = await worker.fetch(new Request("https://raanny.bisedd.com/api/nope", { method: "POST" }), env);
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: "not_found" });
   });
+});
 
-  it("FR-R60 cron runs without touching anything in R0", async () => {
-    await expect(
-      worker.scheduled({ cron: "*/5 * * * *", scheduledTime: 0, noRetry() {} } as ScheduledController),
-    ).resolves.toBeUndefined();
+describe("IC-03 / FR-R53 signature", () => {
+  it("accepts the current or a second v1, rejects old, future, malformed and wrong ones", async () => {
+    const body = '{"a":1}';
+    const t = 1_793_700_000;
+    const good = await signed(body, t);
+    expect(await verifySignature(good, body, SECRET, t * 1000)).toBe("ok");
+    const other = await hmacSha256Hex("old-secret", `${t}.${body}`);
+    expect(await verifySignature(`t=${t},v1=${other},${good.split(",")[1]}`, body, SECRET, t * 1000)).toBe("ok");
+    expect(await verifySignature(good, body, SECRET, (t + 301) * 1000)).toBe("expired");
+    expect(await verifySignature(good, body, SECRET, (t - 301) * 1000)).toBe("expired");
+    expect(await verifySignature(good, body + " ", SECRET, t * 1000)).toBe("mismatch");
+    expect(await verifySignature(good, body, "another", t * 1000)).toBe("mismatch");
+    expect(await verifySignature("v1=abc", body, SECRET, t * 1000)).toBe("malformed");
+    expect(parseSignatureHeader(null)).toBeNull();
+  });
+
+  it("matches Bisedd's own signing (FR-333 of wanchalerml/bisedd: HMAC hex of t + '.' + body)", async () => {
+    expect(await hmacSha256Hex("key", "The quick brown fox jumps over the lazy dog"))
+      .toBe("f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8");
+  });
+});
+
+describe("IC-03 webhook endpoint (FR-R62)", () => {
+  it("stores a verified event once and answers 200; rejects bad signatures and bodies", async () => {
+    const e = event("referral.attributed", { customer_ref: CUS, code: "KRUA", via: "code", click_id: null, signed_up_at: iso(now()) });
+    const first = await post(e);
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ received: true, duplicate: false });
+    expect(await (await post(e)).json()).toEqual({ received: true, duplicate: true });
+    const bad = await post(e, `t=${Math.floor(now() / 1000)},v1=${"0".repeat(64)}`);
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ error: "invalid_signature", reason: "mismatch" });
+    expect((await post({ ...e, id: "" })).status).toBe(400);
+    expect((await post("x".repeat(300 * 1024))).status).toBe(413);
+    env.BISEDD_WEBHOOK_SECRET = undefined;
+    expect((await post(e)).status).toBe(503);
+    expect(await db.prepare(`SELECT count(*) AS n FROM inbound_events`).first()).toEqual({ n: 1 });
+  });
+});
+
+describe("IC-02 code lookup endpoint", () => {
+  it("needs the key, accepts the previous key during a switch, answers 200/404 and slows down guessing", async () => {
+    await partner("a", "KRUA");
+    expect((await lookup("KRUA", null)).status).toBe(401);
+    expect((await lookup("KRUA", "wrong")).status).toBe(401);
+    const res = await lookup("krua");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ code: "KRUA", primary_code: "KRUA", display_name: "Partner a", active: true });
+    expect((await lookup("NOPE1")).status).toBe(404);
+    expect((await lookup("%E0%A4")).status).toBe(404);
+    env.RAANNY_LOOKUP_KEY_PREVIOUS = "lookup_previous_0123456789";
+    expect((await lookup("KRUA", "lookup_previous_0123456789")).status).toBe(200);
+    for (let i = 0; i < 30; i++) await lookup("KRUA", "guess");
+    expect((await lookup("KRUA", "guess")).status).toBe(429);
+    env.RAANNY_LOOKUP_KEY = undefined;
+    env.RAANNY_LOOKUP_KEY_PREVIOUS = undefined;
+    expect((await lookup("KRUA")).status).toBe(503);
+  });
+});
+
+describe("R2 e2e (fake Bisedd): click → sign-up → purchase → refund shows in the statistics", () => {
+  it("goes through the real HTTP endpoints and the cron", async () => {
+    const p = await partner("a", "KRUA");
+    const clickId = await recordClick(db, { partnerId: p.partnerId, linkId: null, code: "KRUA", at: now(), refHost: null, uaClass: "mobile", visitorHash: "v" });
+    const t = now();
+    for (const e of [
+      event("referral.attributed", { customer_ref: CUS, code: "KRUA", via: "link", click_id: clickId, signed_up_at: iso(t) }),
+      event("payment.succeeded", { payment_ref: PY, customer_ref: CUS, paid_at: iso(t), amount_ex_vat_satang: 249_000, vat_satang: 17_430,
+        discount_satang: 0, channel: "promptpay", pack_code: "L", is_auto_topup: false, invoice_no: "INV2611-00001", payer_tax_id_hash: null, livemode: true }),
+      event("payment.refunded", { refund_ref: "rf_0123456789abcdef0123456789abcdef", payment_ref: PY, customer_ref: CUS, amount_ex_vat_satang: 49_000,
+        kind: "refund", refunded_at: iso(t), livemode: true }),
+    ]) expect((await post(e)).status).toBe(200);
+    // nothing is applied until the cron (FR-R62)
+    expect(await myCustomers(db, p)).toEqual([]);
+    await cron("*/5 * * * *");
+    const day = new Date(t + 7 * 3_600_000).toISOString().slice(0, 10);
+    expect(await myFunnel(db, p, day, day)).toEqual([
+      { day, key: "", clicks: 1, unique_clicks: 1, signups: 1, first_purchases: 1, sales_satang: 249_000, refunds_satang: 49_000 },
+    ]);
+    expect((await myCustomers(db, p))[0]).toMatchObject({ n: 1, net_sales_satang: 200_000, via: "link" });
+  });
+});
+
+describe("IC-04 nightly comparison (FR-R56)", () => {
+  it("pulls yesterday's lists from Bisedd with the partner key and adds what was missed", async () => {
+    await partner("a", "KRUA");
+    const at = Date.parse("2026-11-10T17:10:00Z"); // 00:10 Bangkok on 11 Nov
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+      calls.push(`${url} ${(init.headers as Record<string, string>).authorization}`);
+      const list = url.includes("/payments")
+        ? [{ payment_ref: PY, customer_ref: CUS, paid_at: "2026-11-10T21:00:00+07:00", amount_ex_vat_satang: 99_000, vat_satang: 6_930,
+            discount_satang: 0, channel: "card", pack_code: "M", is_auto_topup: false, invoice_no: "X", payer_tax_id_hash: null, livemode: true }]
+        : [];
+      return new Response(JSON.stringify({ object: "list", date: "2026-11-10", data: list }), { status: 200 });
+    }));
+    await cron("10 17 * * *", at);
+    expect(calls).toEqual([
+      "https://api.bisedd.test/partner/v1/payments?date=2026-11-10 Bearer partner_key_test",
+      "https://api.bisedd.test/partner/v1/refunds?date=2026-11-10 Bearer partner_key_test",
+    ]);
+    expect(await db.prepare(`SELECT status, added FROM reconcile_runs`).first()).toEqual({ status: "ok", added: 1 });
+    expect(await db.prepare(`SELECT source, status FROM sales`).first()).toEqual({ source: "reconcile", status: "unattributed" });
+  });
+
+  it("records an error the admin can see when Bisedd fails or no key is set", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 401 })));
+    await cron("10 17 * * *", Date.parse("2026-11-10T17:10:00Z"));
+    env.BISEDD_PARTNER_API_KEY = undefined;
+    await cron("10 17 * * *", Date.parse("2026-11-11T17:10:00Z"));
+    const rows = await db.prepare(`SELECT day, status, detail FROM reconcile_runs ORDER BY id`).all();
+    expect(rows.results).toEqual([
+      { day: "2026-11-10", status: "error", detail: JSON.stringify({ error: "Error: Bisedd payments 401" }) },
+      { day: "2026-11-11", status: "error", detail: JSON.stringify({ error: "BISEDD_API_URL or BISEDD_PARTNER_API_KEY is not set" }) },
+    ]);
   });
 });

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
-  archiveLink, createLink, createPartner, DbAuthError, DbInputError, deleteAllSessions, setPrimaryCode, updateProfile,
+  archiveLink, createLink, createPartner, DbAuthError, DbInputError, deleteAllSessions, markCustomerSelf, setPrimaryCode, updateProfile,
   type SocialKey, SOCIAL_KEYS,
 } from "@raanny/db";
 import { getEnv } from "@/lib/server/env";
@@ -87,4 +87,17 @@ export async function signOutEverywhereAction(): Promise<void> {
   const { DB } = await getEnv();
   await deleteAllSessions(DB, actor);
   redirect("/login");
+}
+
+export async function markSelfAction(_: FormState, form: FormData): Promise<FormState> {
+  const { actor } = await requireViewer("/app/customers");
+  const { DB } = await getEnv();
+  try {
+    await markCustomerSelf(DB, actor, str(form, "customer"));
+    revalidatePath("/app/customers");
+    revalidatePath("/app/stats");
+    return { ok: "บันทึกว่าเป็นองค์กรของคุณแล้ว" };
+  } catch (e) {
+    return { error: message(e) };
+  }
 }

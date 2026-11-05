@@ -21,6 +21,7 @@
     // FR-R60: every 5 minutes (webhooks + queued jobs) · 17:10 UTC = 00:10 Bangkok (reconcile, then close the day)
     "crons": ["*/5 * * * *", "10 17 * * *"]
   },
-  "vars": { "APP_URL": "https://raanny.bisedd.com" },
+  // BISEDD_API_URL: IC-04 lists (Bisedd answers 401 until Kelvin sets BISEDD_PARTNER_API_KEY as a Worker secret)
+  "vars": { "APP_URL": "https://raanny.bisedd.com", "BISEDD_API_URL": "https://api.bisedd.com" },
   "observability": { "enabled": true }
 }

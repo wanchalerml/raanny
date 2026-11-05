@@ -9,9 +9,11 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 pb-4">
         <Link href="/app" className="text-lg font-bold">Raanny</Link>
         {hasPartner && (
-          <nav className="flex gap-4 text-sm">
+          <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             <Link href="/app" className="hover:underline">ภาพรวม</Link>
             <Link href="/app/links" className="hover:underline">ลิงก์และ QR</Link>
+            <Link href="/app/stats" className="hover:underline">สถิติ</Link>
+            <Link href="/app/customers" className="hover:underline">ลูกค้า</Link>
             <Link href="/app/profile" className="hover:underline">โปรไฟล์</Link>
           </nav>
         )}

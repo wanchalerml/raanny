@@ -1,5 +1,6 @@
 export * from "./actor";
 export * from "./audit";
+export * from "./bisedd";
 export * from "./auth";
 export * from "./clicks";
 export * from "./codes";
