@@ -10,9 +10,10 @@
 
 ## 2) สถานะ (5 พ.ย. 2569)
 - **5 พ.ย. ขึ้นจริงแล้ว (แชทเลขา KOOL ทำต่อจาก R1, Kelvin อนุมัติ):** https://raanny.bisedd.com · D1 `raanny` `044deb5f-b00b-4001-8096-ff5a327a5691` + R2 `raanny-files` · migration 0001+0002 apply บน D1 จริงแล้ว (ผ่าน Console + แถว `d1_migrations`) · Workers Builds `raanny-web` (root `/apps/web`) + `raanny-api` (root `/apps/api`) deploy อัตโนมัติทุก push main · `staff_roles`: wanchalerml7@gmail.com = admin · **ล็อกอิน Google จริงผ่าน** (พาร์ทเนอร์ "HashBX Official" รหัส LSB85W) · ปุ่ม LINE เอาออกแล้ว (e5f0361) · รายละเอียดทั้งหมด `docs/milestones/R1.md` ท้ายไฟล์
-- **ค้าง R1:** `RAANNY_CLICK_SALT` (Kelvin ใส่ Runtime Secret, brand-19) → ทดสอบคลิก `/p/LSB85W` จริงแล้วนับใน /app/links → สรุปเกณฑ์ผ่าน R1 ให้ Kelvin ตรวจ → R2
+- **R1 เกือบปิด (5 พ.ย., แชท raanny dev):** `RAANNY_CLICK_SALT` ใส่แล้ว (brand-19 ปิด) · ปุ่มไป Bisedd มี `rclk` แล้ว · รหัสหลักตอนนี้ `KELVIN` (LSB85W ยังใช้ได้) · เหลือ Kelvin เปิด `/p/LSB85W` จากมือถือแล้วดู /app/links · สรุปเกณฑ์ผ่านใน `docs/milestones/R1.md`
+- **R2 เชื่อม Bisedd (5 พ.ย., Kelvin "ทำงานค้างต่อ"): โค้ดเสร็จบน branch `r2-bisedd` (ยังไม่ merge — main deploy เอง)** · migration **0003** (ยังไม่ apply บน D1 จริง) · IC-02 `GET /api/v1/codes/<รหัส>`, IC-03 `POST /api/v1/bisedd/events` + inbox cron */5, IC-04 ตรวจทาน 00:10 · `/app/stats`, `/app/customers`, การ์ดใน `/admin` · test 64/64 รวม e2e ปลอม (เกณฑ์ผ่าน R2) · ขั้นขึ้นจริง + secret 3 ตัวของ raanny-api ใน `docs/milestones/R2.md` (บน branch) · รอ Kelvin อนุมัติ (brand-20)
 - **สเปกอนุมัติแล้ว** (Kelvin 3 พ.ย.): `docs/SPEC.md` = ส่งออกจาก Claude Doc https://claude.ai/artifact/XXJLrd5ym4Ldof4zqUuCFT (FR-R01–R56, IC-01–IC-11, R0–R6)
-- **สัญญาเชื่อมต่อส่งแชท bisedd-backend แล้ว** (send_message 3 พ.ย.) — ฝั่ง Bisedd ยังไม่เริ่ม/ยังไม่ตอบ
+- **สัญญาเชื่อมต่อส่งแชท bisedd-backend แล้ว** (send_message 3 พ.ย.) — ฝั่ง Bisedd merge แล้ว wanchalerml/bisedd#150 (0086, ปิดด้วย flag `partner_config.enabled`)
 - **4 พ.ย.: ย้ายไป Cloudflare ฟรีทั้งหมด** (Supabase แผนฟรีเต็ม 2 project, Kelvin ไม่อัปเกรด) → ฉบับแก้ `docs/SPEC-D1.md` Kelvin อนุมัติ (brand-18) · **R0 ทำใหม่บน D1** (`docs/milestones/R0.md`): ทดสอบในแชทผ่านครบ + CI เขียว (run 41854654244) · ยังไม่มี D1/R2 จริง (database_id ใน wrangler เป็นค่าว่าง 000…) · ยังไม่ deploy
 - **R1 สมัคร + ลิงก์ (4 พ.ย.)**: โค้ดเสร็จ (`docs/milestones/R1.md`) · migration 0002 · ล็อกอิน Google/LINE, สมัคร (เปิดเฉพาะอีเมลเจ้าหน้าที่ `partner_signup` = staff_only), รหัส/ลิงก์/QR/การ์ด, หน้า `/p/…` นับคลิก · ทดสอบ 43 test + Chromium/wrangler dev ผ่าน · ยังไม่ได้ล็อกอินจริง · `raanny-web` 2.40 MB · Kelvin สร้าง D1/R2 แล้ว แต่ยังไม่ได้ส่ง database_id
 - 4 พ.ย.: สาเหตุที่แชทก่อนเข้า repo ไม่ได้ = **repo raanny ยังไม่ถูกสร้างบน GitHub** (404 ใน Chrome ของ Kelvin) · แชทเลขาเปิดหน้า github.com/new ให้ Kelvin สร้าง (Private ว่าง) + เพิ่ม raanny ในสิทธิ์แอป Claude (Only select repositories, Kelvin สั่ง save) แล้ว push จาก bundle ได้ทันทีในแชทเดิม ไม่ต้องเปิดแชทใหม่
@@ -20,8 +21,8 @@
 
 ## 3) งานค้าง / รอ Kelvin
 - หน้างานค้าง https://claude.ai/artifact/38DSNke8yvnGcQETHjHJUA (`chat == "brand"`, id `brand-01…15`) · แผนงาน https://claude.ai/artifact/1vwRdNWazsQyHfFAKvvD5q doc `brand-raanly`
-- เปิดอยู่: brand-01 เครื่องหมายการค้า Raanny/ร้านนี้ · 02 @raanny โซเชียล · 19 `RAANNY_CLICK_SALT` · 06–09 นโยบายค่าคอม · 10 นักกฎหมาย · 11 เพจทางการ · 13 ภาษีค่าคอมซื้อส่วนตัว · 14 พาร์ทเนอร์จด VAT · 15 ค่าธรรมเนียมโอน/ปัดเศษ · Q-D1–Q-D3 (SPEC-D1)
-- ปิดแล้ว: brand-05 (ทั้งยอด), brand-12 (นับทีละยอด), brand-16 (repo), brand-17 (HMAC เลขผู้เสียภาษี), brand-18 (อนุมัติฉบับแก้ D1), brand-03 (D1+R2 สร้างแล้ว), brand-04 (Workers Builds + โดเมน)
+- เปิดอยู่: brand-01 เครื่องหมายการค้า Raanny/ร้านนี้ · 02 @raanny โซเชียล · 20 อนุมัติขึ้น R2 · 21–22 คำถาม R2 (Q-R2-1/2) · 06–09 นโยบายค่าคอม · 10 นักกฎหมาย · 11 เพจทางการ · 13 ภาษีค่าคอมซื้อส่วนตัว · 14 พาร์ทเนอร์จด VAT · 15 ค่าธรรมเนียมโอน/ปัดเศษ · Q-D1–Q-D3 (SPEC-D1)
+- ปิดแล้ว: brand-19 (salt 5 พ.ย.), brand-05 (ทั้งยอด), brand-12 (นับทีละยอด), brand-16 (repo), brand-17 (HMAC เลขผู้เสียภาษี), brand-18 (อนุมัติฉบับแก้ D1), brand-03 (D1+R2 สร้างแล้ว), brand-04 (Workers Builds + โดเมน)
 
 ## 4) การตัดสินใจของ Kelvin (3 พ.ย. 2569) + กฎห้ามทำ
 - **5 พ.ย. 2569 11:39: เข้าสู่ระบบด้วย Google เท่านั้น** (ไม่ใช้ LINE) · OAuth client "Raanny Web" โปรเจกต์ Google Cloud `bisedd` · secret ของ Worker ต้องเป็น Runtime Secret
