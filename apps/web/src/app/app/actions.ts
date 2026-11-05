@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
-  archiveLink, createLink, createPartner, DbAuthError, DbInputError, deleteAllSessions, markCustomerSelf, setPrimaryCode, updateProfile,
+  archiveLink, createLink, createPartner, dataKeysFromEnv, DbAuthError, DbInputError, deleteAllSessions, markCustomerSelf, setPrimaryCode,
+  submitBankAccount, submitKyc, updateProfile,
   type SocialKey, SOCIAL_KEYS,
 } from "@raanny/db";
 import { getEnv } from "@/lib/server/env";
@@ -97,6 +98,42 @@ export async function markSelfAction(_: FormState, form: FormData): Promise<Form
     revalidatePath("/app/customers");
     revalidatePath("/app/stats");
     return { ok: "บันทึกว่าเป็นองค์กรของคุณแล้ว" };
+  } catch (e) {
+    return { error: message(e) };
+  }
+}
+
+function verificationSecrets(env: Awaited<ReturnType<typeof getEnv>>) {
+  return { dataKeys: dataKeysFromEnv(env), taxIdHmacKey: env.RAANNY_TAXID_HMAC_KEY ?? null };
+}
+
+// FR-R05/R06
+export async function submitKycAction(_: FormState, form: FormData): Promise<FormState> {
+  const { actor } = await requireViewer("/app/verify");
+  const env = await getEnv();
+  try {
+    await submitKyc(env.DB, actor, {
+      legalName: str(form, "legalName"), taxId: str(form, "taxId"), address: str(form, "address"),
+      branchCode: str(form, "branchCode") || null, vatRegistered: form.get("vat") === "on",
+      fileIds: [str(form, "file1"), str(form, "file2")].filter(Boolean),
+    }, verificationSecrets(env));
+    revalidatePath("/app/verify");
+    return { ok: "ส่งแล้ว ทีมงานจะตรวจและแจ้งผลในหน้านี้" };
+  } catch (e) {
+    return { error: message(e) };
+  }
+}
+
+// FR-R07/R08
+export async function submitBankAction(_: FormState, form: FormData): Promise<FormState> {
+  const { actor } = await requireViewer("/app/verify");
+  const env = await getEnv();
+  try {
+    await submitBankAccount(env.DB, actor, {
+      bankCode: str(form, "bankCode"), accountNo: str(form, "accountNo"), accountName: str(form, "accountName"), bookFileId: str(form, "book"),
+    }, verificationSecrets(env));
+    revalidatePath("/app/verify");
+    return { ok: "ส่งแล้ว ทีมงานจะตรวจและแจ้งผลในหน้านี้" };
   } catch (e) {
     return { error: message(e) };
   }

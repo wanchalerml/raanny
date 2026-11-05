@@ -332,6 +332,14 @@ async function applyPayment(db: D1Database, actor: Actor, row: InboundRow, d: Re
           d.channel, optStr(d.pack_code, 40), d.is_auto_topup === true ? 1 : 0, optStr(d.invoice_no, 40), taxHash,
           d.livemode === false ? 0 : 1, status, row.source, now, now),
       customerFirstPaid(db, d.customer_ref, bindMonths, now),
+      // FR-R20 (Q-R2-3): the payer's tax ID is the partner's own verified one → their own business.
+      db
+        .prepare(
+          `UPDATE customers SET is_self = 1, self_marked_by = 'tax_id', updated_at = ?1
+           WHERE customer_ref = ?2 AND partner_id = ?3 AND is_self = 0 AND ?4 IS NOT NULL
+             AND EXISTS (SELECT 1 FROM partner_kyc WHERE partner_id = ?3 AND tax_id_hash = ?4 AND status = 'approved')`,
+        )
+        .bind(now, d.customer_ref, partnerId, taxHash),
       auditStatement(db, actor, "sale.recorded", { table: "sales", id },
         { event_id: row.event_id, payment_ref: d.payment_ref, partner_id: partnerId, amount_satang: d.amount_ex_vat_satang, status }, now),
     ],

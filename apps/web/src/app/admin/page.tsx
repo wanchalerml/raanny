@@ -22,6 +22,7 @@ export default async function AdminHome() {
     <main className="mx-auto max-w-3xl px-4 py-10">
       <h1 className="text-2xl font-bold">เจ้าหน้าที่ Raanny</h1>
       <p className="mt-2 text-slate-700">{actor.email} · บทบาท: {actor.roles.join(", ")}</p>
+      {hasRole(actor, "reviewer") && <p className="mt-4"><a href="/admin/review" className="underline">คิวตรวจยืนยันตัวตน / บัญชีธนาคาร</a></p>}
       <p className="mt-4 text-slate-700">การรับสมัครพาร์ทเนอร์: <span className="font-mono">{signup}</span> · นับยอดซื้อโหมดทดสอบ: <span className="font-mono">{String(testSales ?? false)}</span></p>
 
       {link && (

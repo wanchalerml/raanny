@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  createPartner, myCommission, myCustomers, myFunnel, recordClick, setPrimaryCode, setSetting, upsertUser, type Actor,
+  createPartner, createSession, myCommission, myCustomers, myFunnel, recordClick, setPrimaryCode, setSetting, upsertUser, type Actor,
 } from "@raanny/db";
 import { freshDb } from "../../../packages/db/test/d1";
 import worker, { type Env } from "../src/index";
@@ -26,7 +26,7 @@ afterEach(async () => {
   await dispose();
 });
 
-async function partner(sub: string, code: string): Promise<Actor & { partnerId: string }> {
+async function partner(sub: string, code: string): Promise<{ kind: "partner"; userId: string; partnerId: string }> {
   const userId = await upsertUser(db, { provider: "google", sub, email: `${sub}@example.test`, displayName: sub });
   const { partnerId } = await createPartner(db, { kind: "partner", userId, partnerId: null },
     { type: "individual", displayName: `Partner ${sub}`, adultConfirmed: true, agreementAccepted: true, email: `${sub}@example.test` });
@@ -216,5 +216,62 @@ describe("R3 nightly close in the cron (FR-R22, FR-R60)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("FR-R63 document files through raanny-api", () => {
+  function fakeR2() {
+    const store = new Map<string, { body: Uint8Array; type?: string }>();
+    return {
+      store,
+      bucket: {
+        async put(key: string, body: ReadableStream | ArrayBuffer, opts?: { httpMetadata?: { contentType?: string } }) {
+          const buf = body instanceof ReadableStream ? new Uint8Array(await new Response(body).arrayBuffer()) : new Uint8Array(body);
+          store.set(key, { body: buf, type: opts?.httpMetadata?.contentType });
+          return {};
+        },
+        async get(key: string) {
+          const v = store.get(key);
+          return v ? { body: new Blob([v.body]).stream() } : null;
+        },
+      } as unknown as R2Bucket,
+    };
+  }
+  const put = (token: string | null, body: BodyInit, headers: Record<string, string>, purpose = "id_card") =>
+    worker.fetch(new Request(`https://raanny.bisedd.com/api/v1/files?purpose=${purpose}`, {
+      method: "PUT", body, headers: { origin: "https://raanny.bisedd.com", ...(token ? { cookie: `x=1; __Host-raanny_session=${token}` } : {}), ...headers },
+    }), env);
+  const get = (token: string, id: string) =>
+    worker.fetch(new Request(`https://raanny.bisedd.com/api/v1/files/${id}`, { headers: { cookie: `__Host-raanny_session=${token}` } }), env);
+
+  it("uploads to R2 for the signed-in partner only, then serves it to the owner and reviewers", async () => {
+    const r2 = fakeR2();
+    env.FILES = r2.bucket;
+    const a = await partner("a", "AAAA");
+    const b = await partner("b", "BBBB");
+    const { token: ta } = await createSession(db, { userId: a.userId, kind: "partner", method: "google" });
+    const { token: tb } = await createSession(db, { userId: b.userId, kind: "partner", method: "google" });
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+    const h = { "content-type": "image/jpeg", "content-length": String(jpeg.length) };
+    expect((await put(null, jpeg, h)).status).toBe(401);
+    expect((await worker.fetch(new Request("https://raanny.bisedd.com/api/v1/files?purpose=id_card", { method: "PUT", body: jpeg, headers: { ...h, cookie: `__Host-raanny_session=${ta}`, origin: "https://evil.test" } }), env)).status).toBe(403);
+    expect((await put(ta, "<html>", { "content-type": "text/html", "content-length": "6" })).status).toBe(415);
+    expect((await put(ta, jpeg, { "content-type": "image/jpeg", "content-length": String(6 * 1024 * 1024) })).status).toBe(413);
+    expect((await put(ta, jpeg, h, "passport")).status).toBe(400);
+    const ok = await put(ta, jpeg, h);
+    expect(ok.status).toBe(201);
+    const { id } = (await ok.json()) as { id: string };
+    expect([...r2.store.keys()]).toEqual([`verify/${a.partnerId}/${id}`]);
+
+    const mine = await get(ta, id);
+    expect(mine.status).toBe(200);
+    expect(mine.headers.get("content-security-policy")).toContain("sandbox");
+    expect(new Uint8Array(await mine.arrayBuffer())).toEqual(jpeg);
+    expect((await get(tb, id)).status).toBe(404);
+    await db.prepare(`INSERT INTO staff_roles (email, role, granted_at) VALUES ('rev@example.test', 'reviewer', 0)`).run();
+    const ru = await upsertUser(db, { provider: "google", sub: "rev", email: "rev@example.test", displayName: "rev" });
+    const { token: tr } = await createSession(db, { userId: ru, kind: "staff", method: "google" });
+    expect((await get(tr, id)).status).toBe(200);
+    expect(await db.prepare(`SELECT count(*) AS n FROM audit_log WHERE action = 'file.view'`).first()).toEqual({ n: 2 });
   });
 });

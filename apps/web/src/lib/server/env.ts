@@ -11,6 +11,10 @@ export type Env = {
   LINE_CHANNEL_ID?: string;
   LINE_CHANNEL_SECRET?: string;
   RAANNY_CLICK_SALT?: string;
+  /** FR-R64 (R4): AES-256-GCM key, 32 bytes base64 */
+  RAANNY_DATA_KEY?: string;
+  /** FR-R64 (R4): HMAC key for tax IDs — the same value as Bisedd's raanny_taxid_hmac_key */
+  RAANNY_TAXID_HMAC_KEY?: string;
 };
 
 export async function getEnv(): Promise<Env> {

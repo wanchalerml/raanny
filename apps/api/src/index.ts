@@ -1,7 +1,7 @@
 // raanny-api Worker (docs/SPEC-D1.md): Bisedd's code lookup (IC-02) and webhooks (IC-03), the nightly comparison
 // with Bisedd (IC-04, FR-R56) and the cron jobs (FR-R60–R62). Every database call goes through @raanny/db.
 import {
-  bkkDate, lookupCodeForBisedd, previousDay, processInboundEvents, queueCloseDays, rateLimit, reconcileDay, recordInboundEvent,
+  actorForSession, bkkDate, FILE_PURPOSES, FILE_TYPES, getSessionUser, lookupCodeForBisedd, MAX_FILE_BYTES, newFileKey, openFile, recordFile, previousDay, processInboundEvents, queueCloseDays, rateLimit, reconcileDay, recordInboundEvent,
   recordReconcileError, runCloses, sha256Hex, type Actor, type D1Database, type Envelope, envelopeProblem,
 } from "@raanny/db";
 import { safeEqual, verifySignature } from "./signature";
@@ -34,6 +34,55 @@ function json(body: unknown, status = 200): Response {
 }
 
 const BISEDD: Actor = { kind: "bisedd" };
+const SESSION_COOKIE = "__Host-raanny_session";
+
+/** The signed-in viewer from Raanny's own session cookie (FR-R52: never a bisedd_* cookie). */
+async function viewer(request: Request, env: Env): Promise<Actor | null> {
+  const cookie = request.headers.get("cookie") ?? "";
+  const m = cookie.split(/;\s*/).find((c) => c.startsWith(`${SESSION_COOKIE}=`));
+  const session = await getSessionUser(env.DB, m ? decodeURIComponent(m.slice(SESSION_COOKIE.length + 1)) : null);
+  return session ? actorForSession(env.DB, session) : null;
+}
+
+/** FR-R63: PUT /api/v1/files?purpose=… with the raw file as the body (streamed to R2, never parsed here). */
+async function uploadFile(request: Request, env: Env, url: URL): Promise<Response> {
+  // FR-R01d: changes only from Raanny's own pages
+  if (request.headers.get("origin") !== env.APP_URL) return json({ error: "bad_origin" }, 403);
+  const actor = await viewer(request, env);
+  if (!actor || actor.kind !== "partner" || !actor.partnerId) return json({ error: "unauthorized" }, 401);
+  const purpose = url.searchParams.get("purpose") ?? "";
+  const type = (request.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  const size = Number(request.headers.get("content-length") ?? "0");
+  if (!(FILE_PURPOSES as readonly string[]).includes(purpose)) return json({ error: "bad_purpose" }, 400);
+  if (!(FILE_TYPES as readonly string[]).includes(type)) return json({ error: "bad_type", message: "รับเฉพาะ JPG, PNG หรือ PDF" }, 415);
+  if (!Number.isSafeInteger(size) || size < 1 || size > MAX_FILE_BYTES || !request.body) return json({ error: "bad_size", message: "ไฟล์ต้องไม่เกิน 5 MB" }, 413);
+  if (!(await rateLimit(env.DB, `upload:${actor.partnerId}`, 40, 3_600_000))) return json({ error: "rate_limited" }, 429);
+  const { id, r2Key } = newFileKey(actor.partnerId);
+  await env.FILES.put(r2Key, request.body, { httpMetadata: { contentType: type } });
+  await recordFile(env.DB, actor, { id, r2Key, purpose, contentType: type, sizeBytes: size });
+  return json({ id }, 201);
+}
+
+/** FR-R09/R63: GET /api/v1/files/<id> for the owner or a reviewer; opened as a sandboxed download, audited. */
+async function downloadFile(request: Request, env: Env, id: string): Promise<Response> {
+  const actor = await viewer(request, env);
+  if (!actor) return json({ error: "unauthorized" }, 401);
+  const f = await openFile(env.DB, actor, id);
+  if (!f) return json({ error: "not_found" }, 404);
+  const obj = await env.FILES.get(f.r2Key);
+  if (!obj) return json({ error: "not_found" }, 404);
+  return new Response(obj.body, {
+    headers: {
+      "content-type": f.contentType,
+      "content-disposition": f.contentType === "application/pdf" ? `attachment; filename="${id}.pdf"` : "inline",
+      "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+      "cross-origin-resource-policy": "same-origin",
+      "referrer-policy": "no-referrer",
+    },
+  });
+}
 const MAX_BODY = 256 * 1024;
 
 async function clientKey(request: Request, scope: string): Promise<string> {
@@ -125,6 +174,9 @@ export default {
     const code = url.pathname.match(/^\/api\/v1\/codes\/([^/]{1,100})$/);
     if (code && request.method === "GET") return codeLookup(request, env, code[1]);
     if (url.pathname === "/api/v1/bisedd/events" && request.method === "POST") return biseddEvent(request, env);
+    if (url.pathname === "/api/v1/files" && request.method === "PUT") return uploadFile(request, env, url);
+    const file = url.pathname.match(/^\/api\/v1\/files\/(f_[a-z0-9]{20})$/);
+    if (file && request.method === "GET") return downloadFile(request, env, file[1]);
     return json({ error: "not_found" }, 404);
   },
 
