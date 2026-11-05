@@ -7,7 +7,7 @@ const MAX = 5 * 1024 * 1024;
 
 // FR-R63: sends the file straight to raanny-api (PUT /api/v1/files, streamed into the private R2 bucket) and keeps
 // only the returned file id in the form. The page never sees the file again; reviewers open it through the API.
-export function FileUpload({ name, purpose, label }: { name: string; purpose: string; label: string }) {
+export function FileUpload({ name, purpose, label, onUploaded }: { name: string; purpose: string; label: string; onUploaded?: (file: File, id: string) => void }) {
   const [id, setId] = useState("");
   const [state, setState] = useState<{ kind: "idle" | "busy" | "ok" | "error"; text?: string }>({ kind: "idle" });
   async function onChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -25,6 +25,7 @@ export function FileUpload({ name, purpose, label }: { name: string; purpose: st
       if (!res.ok || !body.id) return setState({ kind: "error", text: body.message ?? "อัปโหลดไม่สำเร็จ ลองใหม่อีกครั้ง" });
       setId(body.id);
       setState({ kind: "ok", text: `อัปโหลดแล้ว: ${f.name}` });
+      onUploaded?.(f, body.id);
     } catch {
       setState({ kind: "error", text: "อัปโหลดไม่สำเร็จ ลองใหม่อีกครั้ง" });
     }

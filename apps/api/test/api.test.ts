@@ -6,6 +6,7 @@ import {
 import { freshDb } from "../../../packages/db/test/d1";
 import worker, { payoutJobs, type Env } from "../src/index";
 import { hmacSha256Hex, parseSignatureHeader, verifySignature } from "../src/signature";
+import { parseIdCard, toBase64 } from "../src/ocr";
 
 const SECRET = "whsec_test_0123456789abcdef";
 const LOOKUP = "lookup_test_0123456789abcdef";
@@ -353,5 +354,39 @@ describe("ops: /api/healthz also checks columns added with ALTER TABLE", () => {
     await db.prepare(`ALTER TABLE partners DROP COLUMN verified_at`).run();
     const body = (await (await worker.fetch(new Request("https://raanny.bisedd.com/api/healthz"), env)).json()) as { schema: { latest: string; missing: string[] } };
     expect(body.schema).toMatchObject({ latest: "0004", missing: ["0005:partners.verified_at"] });
+  });
+});
+
+describe("ID card photo → prefill (Kelvin 5 Nov 2569 \"อัพโหลดรูปบัตรแล้ว กรอกให้เลย\")", () => {
+  it("keeps only what passes checks: a 13-digit ID with a valid check digit, Thai digits allowed, titles kept", () => {
+    expect(parseIdCard('{"name_th":"ชื่อตัวและชื่อสกุล นาย สมชาย ใจดี","id_number":"1 1017 00207 03 0","address":"ที่อยู่ 99/1 ถนนสุขุมวิท"}'))
+      .toEqual({ name: "นาย สมชาย ใจดี", tax_id: "1101700207030", address: "99/1 ถนนสุขุมวิท" });
+    expect(parseIdCard({ name_th: "นาง ก", id_number: "๑๑๐๑๗๐๐๒๐๗๐๓๐", address: null }).tax_id).toBe("1101700207030");
+    expect(parseIdCard('Here: {"name_th": null, "id_number": "1101700207031", "address": "x"}')).toEqual({ name: null, tax_id: null, address: "x" });
+    expect(parseIdCard("I cannot read this")).toEqual({ name: null, tax_id: null, address: null });
+    expect(toBase64(new Uint8Array([255, 216, 255]))).toBe("/9j/");
+  });
+
+  it("is for signed-in partners from Raanny's pages only, sends the image to Workers AI and stores nothing", async () => {
+    const p = await partner("a", "AAAA");
+    const { token } = await createSession(db, { userId: p.userId, kind: "partner", method: "google" });
+    const calls: unknown[] = [];
+    env.AI = { run: async (_m: string, input: unknown) => { calls.push(input); return { response: { name_th: "นาย สมชาย ใจดี", id_number: "1101700207030", address: "99/1 กรุงเทพฯ" } }; } } as unknown as Ai;
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2]);
+    const req = (headers: Record<string, string>, body: BodyInit = jpeg) =>
+      worker.fetch(new Request("https://raanny.bisedd.com/api/v1/ocr/id-card", { method: "POST", body, headers }), env);
+    const ok = { origin: "https://raanny.bisedd.com", cookie: `__Host-raanny_session=${token}`, "content-type": "image/jpeg" };
+    expect((await req({ ...ok, origin: "https://evil.test" })).status).toBe(403);
+    expect((await req({ origin: ok.origin, "content-type": "image/jpeg" })).status).toBe(401);
+    expect((await req({ ...ok, "content-type": "image/png" })).status).toBe(415);
+    expect((await req(ok, new Uint8Array(800 * 1024))).status).toBe(413);
+    const res = await req(ok);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ name: "นาย สมชาย ใจดี", tax_id: "1101700207030", address: "99/1 กรุงเทพฯ" });
+    expect(JSON.stringify(calls[0])).toContain("data:image/jpeg;base64,/9j/4AEC");
+    const tables = await db.prepare(`SELECT count(*) AS n FROM audit_log WHERE detail LIKE '%1101700207030%'`).first();
+    expect(tables).toEqual({ n: 0 });
+    env.AI = undefined;
+    expect((await req(ok)).status).toBe(503);
   });
 });

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { BANKS, getMyPartner, myVerification } from "@raanny/db";
 import { ActionForm } from "@/components/action-form";
 import { FileUpload } from "@/components/file-upload";
+import { KycIndividualFields } from "@/components/kyc-individual-fields";
 import { getEnv } from "@/lib/server/env";
 import { requireViewer } from "@/lib/server/session";
 import { submitBankAction, submitKycAction } from "../actions";
@@ -58,32 +59,27 @@ export default async function VerifyPage() {
         {v.kyc?.status !== "pending" && (
           <Editable open={v.kyc?.status !== "approved"} label="แก้ไขข้อมูล (ต้องตรวจใหม่ ระหว่างนั้นพักการโอน)">
           <ActionForm action={submitKycAction} submit={v.kyc ? "ส่งใหม่" : "ส่งตรวจ"} className="grid gap-3">
-            <label className="flex flex-col gap-1"><span className="text-sm font-medium">{juristic ? "ชื่อนิติบุคคลตามหนังสือรับรอง" : "ชื่อ-นามสกุลตามบัตรประชาชน"}</span>
-              <input name="legalName" required maxLength={200} className={input} /></label>
-            <label className="flex flex-col gap-1"><span className="text-sm font-medium">{juristic ? "เลขทะเบียนนิติบุคคล 13 หลัก" : "เลขประจำตัวประชาชน 13 หลัก"}</span>
-              <input name="taxId" required inputMode="numeric" maxLength={17} autoComplete="off" className={`${input} font-mono`} /></label>
-            {juristic && (
-              <div className="flex flex-wrap items-end gap-4">
-                <label className="flex flex-col gap-1"><span className="text-sm font-medium">สาขา (00000 = สำนักงานใหญ่)</span>
-                  <input name="branchCode" defaultValue="00000" inputMode="numeric" maxLength={5} className={`${input} w-32 font-mono`} /></label>
-                <label className="flex items-center gap-2 pb-2"><input type="checkbox" name="vat" /> จดทะเบียนภาษีมูลค่าเพิ่ม</label>
-              </div>
-            )}
-            <label className="flex flex-col gap-1"><span className="text-sm font-medium">{juristic ? "ที่อยู่ตามหนังสือรับรอง" : "ที่อยู่ตามทะเบียนบ้าน"} (ใช้ใน 50 ทวิ)</span>
-              <textarea name="address" required rows={3} maxLength={500} className={input} /></label>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {juristic ? (
-                <>
+            {juristic ? (
+              <>
+                <label className="flex flex-col gap-1"><span className="text-sm font-medium">ชื่อนิติบุคคลตามหนังสือรับรอง</span>
+                  <input name="legalName" required maxLength={200} className={input} /></label>
+                <label className="flex flex-col gap-1"><span className="text-sm font-medium">เลขทะเบียนนิติบุคคล 13 หลัก</span>
+                  <input name="taxId" required inputMode="numeric" maxLength={17} autoComplete="off" className={`${input} font-mono`} /></label>
+                <div className="flex flex-wrap items-end gap-4">
+                  <label className="flex flex-col gap-1"><span className="text-sm font-medium">สาขา (00000 = สำนักงานใหญ่)</span>
+                    <input name="branchCode" defaultValue="00000" inputMode="numeric" maxLength={5} className={`${input} w-32 font-mono`} /></label>
+                  <label className="flex items-center gap-2 pb-2"><input type="checkbox" name="vat" /> จดทะเบียนภาษีมูลค่าเพิ่ม</label>
+                </div>
+                <label className="flex flex-col gap-1"><span className="text-sm font-medium">ที่อยู่ตามหนังสือรับรอง (ใช้ใน 50 ทวิ)</span>
+                  <textarea name="address" required rows={3} maxLength={500} className={input} /></label>
+                <div className="grid gap-3 sm:grid-cols-2">
                   <FileUpload name="file1" purpose="company_cert" label="หนังสือรับรองบริษัท (ไม่เกิน 6 เดือน)" />
                   <FileUpload name="file2" purpose="director_id" label="บัตรประชาชนกรรมการผู้มีอำนาจ" />
-                </>
-              ) : (
-                <>
-                  <FileUpload name="file1" purpose="id_card" label="รูปบัตรประชาชน (ด้านหน้า)" />
-                  <FileUpload name="file2" purpose="selfie" label="รูปคุณถือบัตรประชาชน" />
-                </>
-              )}
-            </div>
+                </div>
+              </>
+            ) : (
+              <KycIndividualFields />
+            )}
           </ActionForm>
           </Editable>
         )}

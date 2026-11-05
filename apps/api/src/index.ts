@@ -6,6 +6,7 @@ import {
   recordReconcileError, runCloses, sha256Hex, type Actor, type D1Database, type Envelope, envelopeProblem,
 } from "@raanny/db";
 import { safeEqual, verifySignature } from "./signature";
+import { MAX_OCR_BYTES, OCR_MODEL_DEFAULT, OCR_PROMPT, parseIdCard, toBase64 } from "./ocr";
 
 export interface Env {
   DB: D1Database;
@@ -19,6 +20,9 @@ export interface Env {
   /** The previous lookup key, accepted while Bisedd switches to the new one. */
   RAANNY_LOOKUP_KEY_PREVIOUS?: string;
   BISEDD_PARTNER_API_KEY?: string;
+  /** Workers AI (reads an ID card photo to prefill the form) */
+  AI?: Ai;
+  RAANNY_OCR_MODEL?: string;
   /** FR-R64: decrypts the payee's tax ID for IC-05 (same value as raanny-web's) */
   RAANNY_DATA_KEY?: string;
 }
@@ -102,6 +106,37 @@ async function downloadKit(request: Request, env: Env, id: string): Promise<Resp
       "content-security-policy": "default-src 'none'; sandbox",
     },
   });
+}
+
+/**
+ * POST /api/v1/ocr/id-card: a downscaled JPEG of the front of a Thai ID card → {name, tax_id, address} to prefill
+ * /app/verify (Kelvin 5 Nov 2569). Signed-in partner + Raanny's Origin · 20 reads/hour · nothing stored or logged.
+ */
+async function readIdCard(request: Request, env: Env): Promise<Response> {
+  if (request.headers.get("origin") !== env.APP_URL) return json({ error: "bad_origin" }, 403);
+  const actor = await viewer(request, env);
+  if (!actor || actor.kind !== "partner" || !actor.partnerId) return json({ error: "unauthorized" }, 401);
+  if (!env.AI) return json({ error: "not_configured" }, 503);
+  const type = (request.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  if (type !== "image/jpeg") return json({ error: "bad_type" }, 415);
+  if (Number(request.headers.get("content-length") ?? "0") > MAX_OCR_BYTES) return json({ error: "too_large" }, 413);
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (!bytes.length || bytes.length > MAX_OCR_BYTES) return json({ error: "too_large" }, 413);
+  if (!(await rateLimit(env.DB, `ocr:${actor.partnerId}`, 20, 3_600_000))) return json({ error: "rate_limited" }, 429);
+  try {
+    const out = (await env.AI.run((env.RAANNY_OCR_MODEL || OCR_MODEL_DEFAULT) as keyof AiModels, {
+      messages: [{ role: "user", content: [
+        { type: "text", text: OCR_PROMPT },
+        { type: "image_url", image_url: { url: `data:image/jpeg;base64,${toBase64(bytes)}` } },
+      ] }],
+      max_tokens: 400,
+      temperature: 0,
+    } as never)) as { response?: unknown };
+    return json(parseIdCard(out?.response));
+  } catch (e) {
+    console.warn(JSON.stringify({ ocr: "failed", error: String(e).slice(0, 200) }));
+    return json({ error: "read_failed" }, 502);
+  }
 }
 
 /** FR-R09/R63: GET /api/v1/files/<id> for the owner or a reviewer; opened as a sandboxed download, audited. */
@@ -263,6 +298,7 @@ export default {
     const file = url.pathname.match(/^\/api\/v1\/files\/(f_[a-z0-9]{20})$/);
     if (file && request.method === "GET") return downloadFile(request, env, file[1]);
     if (url.pathname === "/api/v1/kit" && request.method === "PUT") return uploadKit(request, env, url);
+    if (url.pathname === "/api/v1/ocr/id-card" && request.method === "POST") return readIdCard(request, env);
     const kit = url.pathname.match(/^\/api\/v1\/kit\/(ka_[a-z0-9]{20})$/);
     if (kit && request.method === "GET") return downloadKit(request, env, kit[1]);
     return json({ error: "not_found" }, 404);
