@@ -2,7 +2,7 @@
 // with Bisedd (IC-04, FR-R56) and the cron jobs (FR-R60–R62). Every database call goes through @raanny/db.
 import {
   actorForSession, applyPricing, bkkDate, createPayoutBatch, dataKeysFromEnv, draftBatchesToPrice, markSynced, PAY_RUN_HOUR_BKK,
-  pendingBiseddSync, recordPriceError, FILE_PURPOSES, FILE_TYPES, getSessionUser, lookupCodeForBisedd, MAX_FILE_BYTES, newFileKey, openFile, recordFile, previousDay, processInboundEvents, queueCloseDays, rateLimit, reconcileDay, recordInboundEvent,
+  pendingBiseddSync, recordPriceError, KIT_KINDS, KIT_TYPES, MAX_KIT_BYTES, newKitKey, openKitAsset, recordKitAsset, hasRole, FILE_PURPOSES, FILE_TYPES, getSessionUser, lookupCodeForBisedd, MAX_FILE_BYTES, newFileKey, openFile, recordFile, previousDay, processInboundEvents, queueCloseDays, rateLimit, reconcileDay, recordInboundEvent,
   recordReconcileError, runCloses, sha256Hex, type Actor, type D1Database, type Envelope, envelopeProblem,
 } from "@raanny/db";
 import { safeEqual, verifySignature } from "./signature";
@@ -64,6 +64,44 @@ async function uploadFile(request: Request, env: Env, url: URL): Promise<Respons
   await env.FILES.put(r2Key, request.body, { httpMetadata: { contentType: type } });
   await recordFile(env.DB, actor, { id, r2Key, purpose, contentType: type, sizeBytes: size });
   return json({ id }, 201);
+}
+
+/** FR-R43: PUT /api/v1/kit?kind=…&title=… (admins) — the raw file streamed into R2 as a draft. */
+async function uploadKit(request: Request, env: Env, url: URL): Promise<Response> {
+  if (request.headers.get("origin") !== env.APP_URL) return json({ error: "bad_origin" }, 403);
+  const actor = await viewer(request, env);
+  if (!actor || !hasRole(actor, "admin")) return json({ error: "unauthorized" }, 401);
+  const kind = url.searchParams.get("kind") ?? "";
+  const title = (url.searchParams.get("title") ?? "").slice(0, 120);
+  const type = (request.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  const size = Number(request.headers.get("content-length") ?? "0");
+  if (!(KIT_KINDS as readonly string[]).includes(kind)) return json({ error: "bad_kind" }, 400);
+  if (!(KIT_TYPES as readonly string[]).includes(type)) return json({ error: "bad_type", message: "รับ JPG, PNG, SVG, PDF, MP4" }, 415);
+  if (!Number.isSafeInteger(size) || size < 1 || size > MAX_KIT_BYTES || !request.body) return json({ error: "bad_size", message: "ไฟล์ต้องไม่เกิน 100 MB" }, 413);
+  const { id, r2Key } = newKitKey();
+  await env.FILES.put(r2Key, request.body, { httpMetadata: { contentType: type } });
+  await recordKitAsset(env.DB, actor, { id, r2Key, kind, title, contentType: type, sizeBytes: size });
+  return json({ id }, 201);
+}
+
+/** FR-R43: GET /api/v1/kit/<id> for signed-in partners (published files) and staff. Always a download. */
+async function downloadKit(request: Request, env: Env, id: string): Promise<Response> {
+  const actor = await viewer(request, env);
+  if (!actor) return json({ error: "unauthorized" }, 401);
+  const f = await openKitAsset(env.DB, actor, id);
+  if (!f) return json({ error: "not_found" }, 404);
+  const obj = await env.FILES.get(f.r2Key);
+  if (!obj) return json({ error: "not_found" }, 404);
+  const ext = { "image/jpeg": "jpg", "image/png": "png", "image/svg+xml": "svg", "application/pdf": "pdf", "video/mp4": "mp4" }[f.contentType] ?? "bin";
+  return new Response(obj.body, {
+    headers: {
+      "content-type": f.contentType,
+      "content-disposition": `attachment; filename="raanny-${id}.${ext}"`,
+      "cache-control": "private, max-age=300",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; sandbox",
+    },
+  });
 }
 
 /** FR-R09/R63: GET /api/v1/files/<id> for the owner or a reviewer; opened as a sandboxed download, audited. */
@@ -220,6 +258,9 @@ export default {
     if (url.pathname === "/api/v1/files" && request.method === "PUT") return uploadFile(request, env, url);
     const file = url.pathname.match(/^\/api\/v1\/files\/(f_[a-z0-9]{20})$/);
     if (file && request.method === "GET") return downloadFile(request, env, file[1]);
+    if (url.pathname === "/api/v1/kit" && request.method === "PUT") return uploadKit(request, env, url);
+    const kit = url.pathname.match(/^\/api\/v1\/kit\/(ka_[a-z0-9]{20})$/);
+    if (kit && request.method === "GET") return downloadKit(request, env, kit[1]);
     return json({ error: "not_found" }, 404);
   },
 

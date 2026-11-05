@@ -1,4 +1,5 @@
 export * from "./actor";
+export * from "./admin";
 export * from "./audit";
 export * from "./bisedd";
 export * from "./auth";
@@ -7,6 +8,7 @@ export * from "./codes";
 export * from "./commission";
 export * from "./crypto";
 export * from "./ids";
+export * from "./kit";
 export * from "./links";
 export * from "./partners";
 export * from "./payouts";

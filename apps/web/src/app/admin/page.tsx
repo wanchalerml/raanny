@@ -26,6 +26,14 @@ export default async function AdminHome() {
       <p className="mt-2 text-slate-700">{actor.email} · บทบาท: {actor.roles.join(", ")}</p>
       {hasRole(actor, "reviewer") && <p className="mt-4"><a href="/admin/review" className="underline">คิวตรวจยืนยันตัวตน / บัญชีธนาคาร</a></p>}
       {(hasRole(actor, "reviewer") || hasRole(actor, "payout_approver")) && <p className="mt-2"><a href="/admin/payouts" className="underline">รอบจ่ายค่าคอม</a></p>}
+      {hasRole(actor, "reviewer") && <p className="mt-2"><a href="/admin/partners" className="underline">พาร์ทเนอร์ (ขอให้แก้ · ระงับ · ปรับยอด)</a></p>}
+      {hasRole(actor, "admin") && (
+        <p className="mt-2 flex flex-wrap gap-4">
+          <a href="/admin/kit" className="underline">สื่อและสคริปต์</a>
+          <a href="/admin/settings" className="underline">ค่าตั้งและชุดอัตรา</a>
+          <a href="/admin/report" className="underline">รายงานกำไร</a>
+        </p>
+      )}
       <p className="mt-4 text-slate-700">การรับสมัครพาร์ทเนอร์: <span className="font-mono">{signup}</span> · นับยอดซื้อโหมดทดสอบ: <span className="font-mono">{String(testSales ?? false)}</span></p>
 
       {link && (
@@ -96,7 +104,7 @@ export default async function AdminHome() {
           <p className="text-xs text-slate-500">ปล่อยยอดแล้ว พาร์ทเนอร์จะอยู่ในรอบจ่ายถัดไป (ถ้ายืนยันตัวตนและบัญชีผ่าน)</p>
         </section>
       )}
-      <p className="mt-8 text-sm text-slate-500">เครื่องมือแอดมินอื่นมาใน R5</p>
+      
     </main>
   );
 }

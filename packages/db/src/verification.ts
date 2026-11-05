@@ -183,7 +183,7 @@ export async function submitBankAccount(
  * `verified` ⇔ the latest identity check is approved AND the latest bank account is approved (FR-R07, R08).
  * Statements run after the change in the same batch, so they see it. Suspended/closed partners are left alone.
  */
-function recomputeVerified(db: D1Database, partnerId: string, now: number): D1PreparedStatement[] {
+export function recomputeVerified(db: D1Database, partnerId: string, now: number): D1PreparedStatement[] {
   const latestKyc = `(SELECT status FROM partner_kyc WHERE partner_id = ?1 AND status <> 'replaced' ORDER BY submitted_at DESC LIMIT 1)`;
   const latestBank = `(SELECT status FROM partner_bank_accounts WHERE partner_id = ?1 AND status <> 'replaced' ORDER BY submitted_at DESC LIMIT 1)`;
   return [

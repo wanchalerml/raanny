@@ -106,6 +106,8 @@ export async function runCloses(
       .prepare(
         `SELECT DISTINCT s.partner_id FROM sales s
          WHERE s.status = 'pooled' AND s.partner_id IS NOT NULL AND s.sale_date <= ?1 AND (s.livemode = 1 OR ?2 = 1)
+           -- FR-R46: a suspended (or closed) partner earns no new commission
+           AND EXISTS (SELECT 1 FROM partners p WHERE p.id = s.partner_id AND p.status IN ('active', 'verified'))
            AND NOT EXISTS (SELECT 1 FROM commission_runs r WHERE r.partner_id = s.partner_id AND r.close_date = ?1)
          LIMIT ?3`,
       )
