@@ -78,7 +78,7 @@
 
 ## 7) M1 ฐานหลายโปรแกรม — คำสั่งสำหรับแชท Raanny dev (Kelvin อนุมัติแผน 6 พ.ย. 2569 02:09 · KOOL เขียน)
 
-แผนเต็ม (Kelvin อนุมัติ): https://claude.ai/artifact/VNsTTh5iDZ9RFfpdBbdkWo · แผนงานเลขา doc `raanny-network` · งานค้าง secretary-60 / brand-30
+แผนเต็ม (Kelvin อนุมัติ): https://claude.ai/artifact/VNsTTh5iDZ9RFfpdBbdkWo · ร่างสัญญา Merchant Agreement + สัญญารับทำแพลตฟอร์ม + ข้อความ /terms `2026-12-draft` (ข้อ 6 ด้านล่าง): https://claude.ai/artifact/8xkx1aBXVPGpNmJ35YWt9q (รอทนาย) · **0009 apply บน D1 แล้ว 6 พ.ย. 16:02** (KOOL ตรวจ: files 10→10 · tax_invoice cols 4 · settings 5 · d1_migrations ถึง 0009 · healthz recorded 0009) → รอ Kelvin อนุมัติ merge kool-answers แล้ว migration ของ M1 = 0010+ · แผนงานเลขา doc `raanny-network` · งานค้าง secretary-60 / brand-30
 **เริ่มได้เมื่อ M0 จบ** (brand-26 รอบจ่ายแรกโอนจริง + 50 ทวิ) — ห้ามแตะ `ledger_entries`/รอบจ่ายระหว่างรอบจ่ายแรกยังไม่ปิด · ทำบน branch `m1-programs` รอ Kelvin merge · apply migration บน prod ต้องขอ Kelvin ตามกติกาเดิม
 
 เป้าหมาย: Raanny รองรับหลาย "โปรแกรม" (ผู้ขาย) ในระบบเดียว โดย Bisedd เป็นโปรแกรมที่ 1 และทุกอย่างที่ทำงานอยู่ตอนนี้ต้องทำงานเหมือนเดิมหลัง migrate
