@@ -8,31 +8,30 @@
 - สมาชิกพาร์ทเนอร์ + รหัสแนะนำ/ลิงก์/QR + สถิติ + ค่าคอมขั้นบันไดรายวัน + เครื่องมือทำคลิป · สินค้า/บริการ (Token, ใบกำกับ, 50 ทวิ) อยู่ที่ Bisedd ในนาม RREVX
 - ไม่ใช่งานแชทนี้: แก้โค้ด repo bisedd (แชท bisedd-backend `session_01K7uRKp2jzMGjXK74KPC7Wk`) · โพสต์ Facebook (ห้าม)
 
-## 2) สถานะ (5 พ.ย. 2569 ค่ำ — แชท raanny dev session_01PtNUjoJze1ZNiYEUyvznZ4)
-- **เว็บจริง** https://raanny.bisedd.com · D1 `raanny` `044deb5f-b00b-4001-8096-ff5a327a5691` (**migration 0001–0008 ครบ** — `/api/healthz` `schema.latest = 0008`, `missing = []`) · R2 `raanny-files` · Workers Builds `raanny-web` (root `/apps/web`) + `raanny-api` (root `/apps/api`) deploy เองทุก push main · CI เขียวทุก merge · **ไม่มี branch ค้าง** · main ล่าสุด `2d67791` (+ branch `b2-compat` รออนุมัติ)
-- **โค้ด R0–R5 ขึ้นจริงครบ** (รายละเอียด + ผลทดสอบ `docs/milestones/R0.md … R5.md`) · test 107 (commission-core 13 · db 61 · web 19 · api 14)
-  - R1 ผ่าน: ล็อกอิน Google เท่านั้น · พาร์ทเนอร์ทดสอบ "HashBX Official" (Kelvin) รหัสหลัก `KELVIN` (LSB85W ใช้ได้) · คลิกจริงจากมือถือนับได้
-  - R2 เชื่อม Bisedd (IC-02/03/04) · Secret 3 ตัวของ raanny-api ใส่แล้ว (lookup/webhook ตรวจจากภายนอกแล้ว · partner API key รู้ผลจากตรวจทาน 00:10) · **ทดสอบร่วมกับ Bisedd ถูกข้าม** (Kelvin) · `count_test_sales` = false แล้ว (ในไฟล์ 0004) · `include_test` ฝั่ง Bisedd อาจยังเปิด (แจ้งแชท bisedd-backend แล้ว)
-  - R3 ค่าคอม: ปิดยอด 00:10 ไทยทุกคืน · **คืนแรกผ่าน 6 พ.ย.** (ปิดวันที่ 5 ครบ, ตรวจทาน IC-04 ok = partner API key ใช้ได้) · ไม่มีงานตั้งเวลาค้าง
-  - R4 ส่วน 1 ยืนยันตัวตน + บัญชีธนาคาร: Secret `RAANNY_DATA_KEY` + `RAANNY_TAXID_HMAC_KEY` ของ raanny-web ใส่แล้ว (deploy c68d8c02) · `/app/verify` เปิดได้ · **ยังไม่เคยส่งเอกสาร/อัปโหลด R2 จริง**
-  - R4 ส่วน 2 รอบจ่าย: โค้ดขึ้นแล้ว · **ค้างที่ "รอ Bisedd คำนวณภาษี" จนกว่า B2 ฝั่ง Bisedd มี** (ส่งรูปแบบ IC-05/06 ให้แชท bisedd-backend แล้ว) · Q8 ยังไม่ตอบ → พาร์ทเนอร์จด VAT ไม่เข้ารอบจ่าย
-  - R5 สื่อและแอดมิน: สคริปต์ร่าง 4 ชิ้นรอ Kelvin ตรวจ/เผยแพร่ · ยังไม่มีไฟล์ในคลัง
-- **ops:** `/api/healthz` (ไม่ต้องล็อกอิน) = `schema` (migration ที่รันจริง) + `jobs` (ปิดยอดล่าสุด/วันที่ยังไม่ปิด/ตรวจทานล่าสุด/inbox ค้าง-ล้ม/รอบจ่ายเปิด — ไม่มีชื่อหรือยอดเงิน) · cron ทำทุกขั้นแม้ขั้นก่อนล้ม (error อยู่ใน log ของ Worker)
-- **บทเรียน 5 พ.ย.:** Kelvin แจ้ง #apply แต่ 0004/0005 รันจริงทีหลัง (20:17) และ 0006/0007 รันทีหลังอีก → /app error ช่วงหนึ่ง · **หลังทุก #apply ให้ตรวจ `/api/healthz` ก่อน merge** (`net.http_get` บน Supabase rrevx แล้วอ่าน `net._http_response`)
-- สเปก: `docs/SPEC.md` (Kelvin อนุมัติ 3 พ.ย., Claude Doc https://claude.ai/artifact/XXJLrd5ym4Ldof4zqUuCFT) + ฉบับแก้ Cloudflare ฟรี `docs/SPEC-D1.md` (4 พ.ย.) · ฝั่ง Bisedd: wanchalerml/bisedd#150 (0086, `partner_config.enabled` + `include_test` เปิดโดยแชท bisedd-backend 5 พ.ย.)
-- ตัดสินแล้ว: คิดค่าคอม**ทั้งยอด** · ยอดไม่ถึง 1,000 ยกไปรวม**ภายใน 30 วัน นับทีละยอด** · **รวมยอดซื้อส่วนตัว** · พักจ่าย ≥ 10,000 บาท และ ≥ 5 เท่าค่าเฉลี่ย 30 วัน (Q-R3-1 รอว่าเฉลี่ยของอะไร) · Google เท่านั้น · กติกาการจ่ายเป็นของ Raanny (หัวข้อ 4)
+## 2) สถานะ (6 พ.ย. 2569 — แชท raanny dev session_01PtNUjoJze1ZNiYEUyvznZ4)
+- **เว็บจริง** https://raanny.bisedd.com · D1 `raanny` `044deb5f-b00b-4001-8096-ff5a327a5691` (**migration 0001–0009 ครบ** — `/api/healthz` `schema.latest = 0009`, `missing = []`, `recorded = 0009`) · R2 `raanny-files` · Workers Builds `raanny-web` (root `/apps/web`) + `raanny-api` (root `/apps/api`) deploy เองทุก push main · CI เขียวทุก merge · **ไม่มี branch ค้าง** · main `7966d84` (UI Aurora) ← `7a3c44c` (คำตอบ KOOL, 0009)
+- **ขึ้นจริงไม่ครบ (6 พ.ย. 15:4x UTC):** CSS บนเว็บจริงมี class ของ `7a3c44c` แต่ build ของ `7966d84` (UI Aurora) ไม่ขึ้น 6 ชั่วโมงหลัง push → ดู Cloudflare → Workers & Pages → `raanny-web` → Builds (brand-31) · ตรวจจากภายนอก: หน้าแรกต้องมี `logo-mark`
+- **โค้ด R0–R5 ขึ้นจริงครบ** (`docs/milestones/R0.md … R5.md`) · test 119 (commission-core 14 · db 69 · web 19 · api 17)
+  - R1 ผ่าน · R2 เชื่อม Bisedd (ทดสอบร่วมถูกข้าม) · R3 ปิดยอดคืนแรกผ่าน 6 พ.ย.
+  - R4 ส่วน 1 **ผ่านของจริง 5–6 พ.ย.:** Kelvin ส่งบัตร + บัญชีกสิกรไทยจริง (R2 → เข้ารหัส → D1) และอนุมัติที่ `/admin/review` → KELVIN "ยืนยันแล้ว · บุคคล" · `RAANNY_DATA_KEY` ใส่ทั้ง raanny-web และ raanny-api แล้ว · ไม่ต้องรูปหน้าสมุด (0008) · อ่านรูปบัตรแล้วกรอกให้ (Workers AI)
+  - R4 ส่วน 2 รอบจ่าย: B2 ฝั่ง Bisedd ขึ้นแล้ว (wanchalerml/bisedd#167) + `b2-compat` (`3f42855`) · กติกาจ่ายตามคำตอบ KOOL (0009): ค่าคอมโอนได้ 30 วันหลังวันปิดยอด (ปรับยอดทันที) · ขั้นต่ำ 500 บาท · จด VAT = + VAT ต่อใบกำกับภาษีของพาร์ทเนอร์ (แนบ ภ.พ.20) · ผูกลูกค้า 12 เดือน · พาร์ทเนอร์ < 7 วันพักที่ 10,000 บาท · **เกณฑ์ผ่าน R4 ยังรอ brand-26**
+  - R5 สื่อและแอดมิน: brand-27 ปิดแล้ว
+  - UI "Aurora" (6 พ.ย., Kelvin สั่ง "ปรับหน้าตา UI แบบล้ำๆ สำหรับนักการตลาด"): ธีมมืดไล่สี ทั้งเว็บ (`globals.css` แปลงสเกล slate/amber/red/green ให้พื้นมืด จึงไม่ต้องแก้ทีละหน้า) · กราฟ SVG (`components/charts.tsx`) ไม่มีสคริปต์/inline style เพราะ CSP nonce · ตรวจใน Chromium ทุกหน้าพาร์ทเนอร์ + แอดมิน 7 หน้า กับ D1 จำลอง (`wrangler dev` หลัง `build:cf`, seed session ด้วย sha256 ของ token)
+- **ops:** `/api/healthz` (ไม่ต้องล็อกอิน) = `schema` (ตาราง/คอลัมน์/CHECK ที่รันจริง) + `jobs` · cron ทำทุกขั้นแม้ขั้นก่อนล้ม
+- **บทเรียน:** หลังทุก #apply ตรวจ `/api/healthz` ก่อน merge (`net.http_get` บน Supabase rrevx แล้วอ่าน `net._http_response`) · migration ที่สร้างตารางใหม่ (0008, 0009) วางใน D1 Console ทั้งไฟล์ครั้งเดียว · หลัง merge ตรวจว่าเว็บขึ้นจริงด้วย (หน้า/CSS) ไม่ใช่แค่ CI
+- สเปก: `docs/SPEC.md` + `docs/SPEC-D1.md` · คำถาม: `docs/QUESTIONS.md`
+- ตัดสินแล้ว: คิดค่าคอมทั้งยอด · ยกไปรวมภายใน 30 วันทีละยอด · รวมยอดซื้อส่วนตัว (= ค่านายหน้า) · พักจ่าย ≥ 10,000 บาท และ ≥ 5 เท่าค่าเฉลี่ย 30 วัน · Google เท่านั้น · กติกาการจ่ายเป็นของ Raanny (หัวข้อ 4) · คำตอบ KOOL 5 พ.ย. (brand-06/07/08/09/13/14/15/21/22/24) ตาม `docs/QUESTIONS.md`
 
 ## 3) งานค้าง / รอ Kelvin
-- **brand-30 M1 ฐานหลายโปรแกรม (หลัง M0) → หัวข้อ 7 ท้ายไฟล์** (Kelvin อนุมัติแผน Raanny เครือข่ายนักการตลาด 6 พ.ย. https://claude.ai/artifact/VNsTTh5iDZ9RFfpdBbdkWo)
 - หน้างานค้าง https://claude.ai/artifact/38DSNke8yvnGcQETHjHJUA (`chat == "brand"`) · แผนงาน https://claude.ai/artifact/1vwRdNWazsQyHfFAKvvD5q doc `brand-raanly`
-- **ขั้นถัดไปของแต่ละ milestone:**
-  - brand-25 R4 ส่วน 1: Kelvin ส่งเอกสารจริงที่ `/app/verify` → อนุมัติที่ `/admin/review` (ทดสอบอัปโหลด R2 จริงครั้งแรก)
-  - brand-26 R4 ส่วน 2 (เกณฑ์ผ่าน R4): แชท bisedd-backend ทำ B2 · Secret `RAANNY_DATA_KEY` ของ **raanny-api** (= ค่าของ raanny-web) · ผู้อนุมัติจ่าย `payout_approver` ที่ไม่ใช่ Kelvin · โอนจริง 1 ครั้งให้ Kelvin + 50 ทวิ ถูกต้อง · Vault `raanny_taxid_hmac_key` ฝั่ง Bisedd = `RAANNY_TAXID_HMAC_KEY`
-  - brand-27 R5: ตรวจ/เผยแพร่สคริปต์ร่างที่ `/admin/kit` + อัปโหลดโลโก้/ภาพหน้าจอองค์กรตัวอย่าง/B-roll
-  - R6 เปิดทดลอง: หลังนักกฎหมาย (brand-10) + /terms /privacy ฉบับใหม่ + ผู้ทำบัญชียืนยันภาษี เท่านั้น · ก่อนนั้น `partner_signup` = staff_only
-- คำถามรอ Kelvin: brand-06 คืนเงินหลังจ่าย (ใช้: หักรอบหน้า) · 07 ผูกลูกค้านานเท่าไร (ใช้: ไม่จำกัด) · 08 ลิงก์มีผลกี่วัน (ใช้: 30) · 09 ส่วนลดแนะนำเพื่อนคู่กันไหม · 13 Q6 ซื้อส่วนตัว = ค่านายหน้า? (ใช้: ใช่) · 14 Q8 พาร์ทเนอร์จด VAT (ใช้: รอ ไม่เข้ารอบ) · 15 Q7/Q9 (ใช้: ปัดลง/ไม่หักค่าโอน) · 21 Q-R2-1 ชื่อองค์กรที่ยินยอม · 22 Q-R2-2 referral.changed ไม่มี via · 24 Q-R3-1 · Q-D1–D3
-- งานของ Kelvin อื่น: brand-01 เครื่องหมายการค้า · 02 @raanny โซเชียล · 10 นักกฎหมาย · 11 เพจทางการ
-- ปิดแล้ว: brand-03, 04, 05, 12, 16, 17, 18, 19, 20 (ข้ามทดสอบร่วม), 23 (R3 ขึ้น)
+- **brand-26 M0 = เกณฑ์ผ่าน R4:** อีเมล Google ของผู้อนุมัติจ่ายที่ไม่ใช่ Kelvin → KOOL วาง `INSERT INTO staff_roles … 'payout_approver'` + `audit_log` ใน D1 Console · Kelvin เพิ่มรายการปรับยอดทดสอบ ≥ 500 บาทที่ `/admin/partners` → รอบ 06:00 → Bisedd คำนวณภาษี → อนุมัติ → โอนจริง → บันทึกโอนแล้ว → 50 ทวิ
+- **brand-31:** UI Aurora ยังไม่ขึ้นเว็บจริง (ดูหัวข้อ 2)
+- **brand-30 M1 ฐานหลายโปรแกรม → หัวข้อ 7** เริ่มหลัง M0 จบเท่านั้น
+- brand-28 (Q-R4-1) สำนักงานบัญชีผูก 24 เดือน: ประเภทพาร์ทเนอร์ ใครรับรอง อัตรา
+- brand-09 ฝั่ง Bisedd: ลูกค้า 1 รายได้โปรแกรมเดียว ก่อนเปิดแนะนำเพื่อน 1 ธ.ค. (งานแชท bisedd-backend)
+- R6 เปิดทดลอง: หลังนักกฎหมาย (brand-10) + /terms /privacy ฉบับใหม่ · ก่อนนั้น `partner_signup` = staff_only
+- งานของ Kelvin อื่น: brand-01 เครื่องหมายการค้า · 02 @raanny โซเชียล · 11 เพจทางการ · Q-D1–D3
+- ปิดแล้ว: brand-03…09, 12…25, 27, 29
 
 ## 4) การตัดสินใจของ Kelvin (3 พ.ย. 2569) + กฎห้ามทำ
 - **Kelvin 5 พ.ย. (ในแชท Bisedd backend): "เงื่อนไขการจ่าย Token ค่าคอมทั้งหมด ใช้เงื่อนไขจากฝั่ง raanny"** → กติกาค่าคอมทั้งหมด (ขั้นบันได ยกยอด 30 รอบ clawback พักจ่าย ยืนยันตัวตน) เป็นของ Raanny ที่เดียว · Bisedd (B2 คู่ R4) รับคำสั่งจ่าย IC-05 ตามยอดที่ Raanny ส่ง แล้วทำแค่ ลงค่าใช้จ่าย RREVX + หัก ณ ที่จ่าย + ออก 50 ทวิ + ส่ง `payout.wht_issued` (IC-06) · ตรวจแค่ความถูกต้องของคำสั่ง (คีย์/ลายเซ็น กันซ้ำ จำนวน > 0 ข้อมูลผู้รับครบ) · Q6/Q8/brand-06/brand-10 ตัดสินในสเปก Raanny
