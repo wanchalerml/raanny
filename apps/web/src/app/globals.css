@@ -1,16 +1,322 @@
 @import "tailwindcss";
 
-/* Raanny theme. System Thai fonts only: no web-font origin is allowed by the CSP (FR-R50). */
-@theme inline {
+/*
+ * Raanny "Aurora" theme (dark, for creators and marketers).
+ * System Thai fonts only: no web-font origin is allowed by the CSP (FR-R50). No inline styles either (style-src is
+ * nonce-only), so every visual lives in this file or in SVG attributes.
+ *
+ * The slate / amber / red / green scales are re-mapped for a dark surface, so every page that uses the usual
+ * Tailwind classes (text-slate-600, border-slate-200, bg-amber-50 …) reads correctly without rewriting it:
+ * 50–100 are dark surfaces, 200–300 lines, 400–600 muted text, 700–900 bright text.
+ */
+@theme {
   --font-sans: "Noto Sans Thai", "Leelawadee UI", "Thonburi", Tahoma, system-ui, sans-serif;
-  --color-brand-50: #fff7ed;
-  --color-brand-100: #ffedd5;
-  --color-brand-500: #f97316;
-  --color-brand-600: #ea580c;
-  --color-brand-700: #c2410c;
-  --color-brand-900: #7c2d12;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --color-white: #ffffff;
+  --color-slate-50: #12121d;
+  --color-slate-100: #1b1b2a;
+  --color-slate-200: #2a2a3e;
+  --color-slate-300: #3a3a52;
+  --color-slate-400: #6f6f8c;
+  --color-slate-500: #9a9ab4;
+  --color-slate-600: #b0b0c8;
+  --color-slate-700: #cbcbdd;
+  --color-slate-800: #e2e2ee;
+  --color-slate-900: #f5f5fb;
+
+  --color-amber-50: #2b2010;
+  --color-amber-300: #8a6620;
+  --color-amber-800: #fcd68e;
+  --color-amber-900: #ffe9bd;
+  --color-red-50: #2c1018;
+  --color-red-200: #61222f;
+  --color-red-700: #ff95a6;
+  --color-green-50: #0e271b;
+  --color-green-700: #74e8ae;
+  --color-green-800: #a3f3cb;
+
+  /* brand: ember orange → hot pink → violet */
+  --color-brand-50: #2a1610;
+  --color-brand-100: #3d1d12;
+  --color-brand-500: #ff7a2f;
+  --color-brand-600: #ff6a1f;
+  --color-brand-700: #ff9a5c;
+  --color-brand-900: #ffd2b3;
+  --color-pink-500: #ff3d8b;
+  --color-violet-500: #8b5cf6;
+  --color-cyan-400: #38e1ff;
+}
+
+:root {
+  color-scheme: dark;
+  --aurora-1: rgba(255, 106, 31, 0.22);
+  --aurora-2: rgba(255, 61, 139, 0.16);
+  --aurora-3: rgba(139, 92, 246, 0.2);
+}
+
+html {
+  background: #07070d;
 }
 
 body {
   font-family: var(--font-sans);
+  background:
+    radial-gradient(60rem 40rem at 12% -10%, var(--aurora-1), transparent 60%),
+    radial-gradient(50rem 36rem at 95% 0%, var(--aurora-3), transparent 60%),
+    radial-gradient(40rem 30rem at 60% 110%, var(--aurora-2), transparent 60%),
+    #07070d;
+  background-attachment: fixed;
+}
+
+/* a faint grid over the aurora */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%);
+  z-index: 0;
+}
+body > * {
+  position: relative;
+  z-index: 1;
+}
+
+::selection {
+  background: rgba(255, 106, 31, 0.45);
+  color: #fff;
+}
+
+@layer components {
+/* form fields on the dark surface */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+select,
+textarea {
+  background-color: rgba(255, 255, 255, 0.04);
+  color: var(--color-slate-900);
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--color-brand-500);
+  background-color: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 0 3px rgba(255, 106, 31, 0.25);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-slate-400);
+}
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-brand-600);
+}
+input[type="file"]::file-selector-button {
+  margin-right: 0.75rem;
+  border: 1px solid var(--color-slate-300);
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--color-slate-800);
+  padding: 0.35rem 0.75rem;
+  cursor: pointer;
+}
+
+a {
+  text-underline-offset: 3px;
+}
+a.underline,
+button.underline {
+  text-decoration-color: rgba(255, 154, 92, 0.55);
+}
+a.underline:hover {
+  color: var(--color-brand-700);
+}
+
+/* the usual solid button colour becomes the brand gradient with a glow */
+.bg-brand-600 {
+  background-image: linear-gradient(110deg, var(--color-brand-600), var(--color-pink-500) 70%, var(--color-violet-500));
+  box-shadow: 0 8px 28px -10px rgba(255, 61, 139, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: transform 0.15s, box-shadow 0.15s, filter 0.15s;
+}
+.bg-brand-600:hover,
+.hover\:bg-brand-700:hover {
+  filter: brightness(1.08);
+  box-shadow: 0 12px 34px -10px rgba(255, 61, 139, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.bg-brand-600:active {
+  transform: translateY(1px);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* tables */
+table thead {
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+tbody tr {
+  transition: background-color 0.12s;
+}
+tbody tr:hover {
+  background-color: rgba(255, 255, 255, 0.025);
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * Components
+ * ------------------------------------------------------------------------------------------------------------ */
+
+/* glass panel: every "rounded-lg border border-slate-200" box looks like this */
+.rounded-lg.border:not([class*="bg-"]),
+.glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+.glass {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1.25rem;
+}
+
+/* a card with a gradient hairline */
+.glow-card {
+  position: relative;
+  border-radius: 1.25rem;
+  background: linear-gradient(180deg, rgba(22, 22, 36, 0.9), rgba(12, 12, 22, 0.9)) padding-box,
+    linear-gradient(130deg, rgba(255, 106, 31, 0.7), rgba(255, 61, 139, 0.45) 40%, rgba(139, 92, 246, 0.6)) border-box;
+  border: 1px solid transparent;
+  box-shadow: 0 30px 80px -40px rgba(255, 61, 139, 0.45);
+}
+
+.text-gradient {
+  background-image: linear-gradient(100deg, #ffb27a, var(--color-brand-600) 30%, var(--color-pink-500) 60%, #b69bff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  padding: 0.3rem 0.8rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-slate-700);
+}
+.eyebrow-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: var(--color-brand-500);
+  box-shadow: 0 0 10px var(--color-brand-500);
+  animation: pulse-dot 2.2s ease-in-out infinite;
+}
+@keyframes pulse-dot {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* KPI tile */
+.kpi {
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
+  padding: 1rem 1.1rem;
+  transition: border-color 0.2s, transform 0.2s;
+}
+.kpi:hover {
+  border-color: rgba(255, 154, 92, 0.35);
+  transform: translateY(-2px);
+}
+.kpi dt {
+  font-size: 0.75rem;
+  color: var(--color-slate-500);
+}
+.kpi dd {
+  margin-top: 0.35rem;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-slate-900);
+}
+
+/* app navigation */
+.nav-scroll {
+  scrollbar-width: none;
+}
+.nav-scroll::-webkit-scrollbar {
+  display: none;
+}
+.nav-pill {
+  white-space: nowrap;
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.85rem;
+  color: var(--color-slate-600);
+  transition: color 0.15s, background-color 0.15s;
+}
+.nav-pill:hover {
+  color: var(--color-slate-900);
+  background: rgba(255, 255, 255, 0.05);
+}
+.nav-pill[aria-current="page"] {
+  color: #fff;
+  background: linear-gradient(110deg, rgba(255, 106, 31, 0.28), rgba(255, 61, 139, 0.22));
+  box-shadow: inset 0 0 0 1px rgba(255, 154, 92, 0.35);
+}
+
+.logo-mark {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.65rem;
+  background: linear-gradient(135deg, var(--color-brand-600), var(--color-pink-500) 60%, var(--color-violet-500));
+  box-shadow: 0 6px 20px -6px rgba(255, 61, 139, 0.8);
+  font-weight: 800;
+  color: #fff;
+}
+
+/* charts drawn as SVG (attributes only, CSP-safe) */
+.chart-grid {
+  stroke: rgba(255, 255, 255, 0.06);
+}
+.funnel-track {
+  fill: rgba(255, 255, 255, 0.05);
+}
+
+/* entrance */
+@media (prefers-reduced-motion: no-preference) {
+  .rise {
+    animation: rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .rise-2 {
+    animation-delay: 0.08s;
+  }
+  .rise-3 {
+    animation-delay: 0.16s;
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+}
 }

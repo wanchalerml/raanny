@@ -2,33 +2,55 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { requireViewer } from "@/lib/server/session";
 
+const NAV: { href: string; label: string }[] = [
+  { href: "/app", label: "ภาพรวม" },
+  { href: "/app/links", label: "ลิงก์และ QR" },
+  { href: "/app/stats", label: "สถิติ" },
+  { href: "/app/customers", label: "ลูกค้า" },
+  { href: "/app/earnings", label: "ค่าคอมและการโอน" },
+  { href: "/app/kit", label: "สื่อและสคริปต์" },
+  { href: "/app/guide", label: "แนวทาง" },
+  { href: "/app/verify", label: "ยืนยันตัวตน" },
+  { href: "/app/profile", label: "โปรไฟล์" },
+];
+
 export default async function AppLayout({ children }: LayoutProps<"/app">) {
   const asked = (await headers()).get("x-raanny-path") ?? "/app";
   const { session, actor } = await requireViewer(asked.startsWith("/app") ? asked : "/app");
   const hasPartner = actor.kind === "partner" && !!actor.partnerId;
+  const path = asked.split("?")[0];
+  const current = (href: string) => (href === "/app" ? path === "/app" : path === href || path.startsWith(`${href}/`));
+  const who = session.displayName ?? session.email ?? "";
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 pb-4">
-        <Link href="/app" className="text-lg font-bold">Raanny</Link>
-        {hasPartner && (
-          <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            <Link href="/app" className="hover:underline">ภาพรวม</Link>
-            <Link href="/app/links" className="hover:underline">ลิงก์และ QR</Link>
-            <Link href="/app/stats" className="hover:underline">สถิติ</Link>
-            <Link href="/app/customers" className="hover:underline">ลูกค้า</Link>
-            <Link href="/app/earnings" className="hover:underline">ค่าคอมและการโอน</Link>
-            <Link href="/app/kit" className="hover:underline">สื่อและสคริปต์</Link>
-            <Link href="/app/guide" className="hover:underline">แนวทาง</Link>
-            <Link href="/app/verify" className="hover:underline">ยืนยันตัวตน</Link>
-            <Link href="/app/profile" className="hover:underline">โปรไฟล์</Link>
+    <div className="pb-6">
+      <header className="sticky top-0 z-20 border-b border-white/5 bg-[#07070d]/70 backdrop-blur-xl">
+        <div className="mx-auto max-w-5xl px-4 pt-4">
+        <div className="flex items-center gap-3">
+          <Link href="/app" className="flex items-center gap-2.5" aria-label="Raanny ภาพรวม">
+            <span className="logo-mark" aria-hidden>R</span>
+            <span className="text-lg font-bold tracking-tight">Raanny</span>
+            <span className="hidden rounded-full border border-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:inline">Partner</span>
+          </Link>
+          <form action="/logout" method="post" className="ml-auto flex items-center gap-3">
+            {who && (
+              <span className="hidden items-center gap-2 text-sm text-slate-600 sm:flex">
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-white/10 text-xs font-bold text-slate-800" aria-hidden>{who.slice(0, 1).toUpperCase()}</span>
+                {who}
+              </span>
+            )}
+            <button className="rounded-full border border-white/10 px-3 py-1 text-xs text-slate-600 hover:border-white/20 hover:text-slate-900">ออกจากระบบ</button>
+          </form>
+        </div>
+        {hasPartner ? (
+          <nav className="nav-scroll -mx-1 mt-3 flex gap-1 overflow-x-auto pb-3" aria-label="เมนูพาร์ทเนอร์">
+            {NAV.map((n) => (
+              <Link key={n.href} href={n.href} className="nav-pill" aria-current={current(n.href) ? "page" : undefined}>{n.label}</Link>
+            ))}
           </nav>
-        )}
-        <form action="/logout" method="post" className="ml-auto">
-          <span className="mr-3 text-sm text-slate-500">{session.displayName ?? session.email ?? ""}</span>
-          <button className="text-sm text-slate-600 underline">ออกจากระบบ</button>
-        </form>
+        ) : <div className="pb-4" />}
+        </div>
       </header>
-      <div className="pt-6">{children}</div>
+      <div className="mx-auto max-w-5xl px-4 pt-8">{children}</div>
     </div>
   );
 }

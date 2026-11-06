@@ -8,17 +8,17 @@ export const metadata: Metadata = {
   description: "โปรแกรมพาร์ทเนอร์แนะนำ Bisedd ระบบใบเสร็จ ใบกำกับภาษี และบัญชีอัตโนมัติ",
 };
 
-export const viewport: Viewport = { themeColor: "#ea580c" };
+export const viewport: Viewport = { themeColor: "#07070d", colorScheme: "dark" };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   // Render per request so Next.js can stamp the CSP nonce from src/proxy.ts on its scripts (FR-R50).
   await connection();
   return (
     <html lang="th" className="h-full antialiased">
-      <body className="min-h-full flex flex-col bg-white text-slate-900">
+      <body className="min-h-full flex flex-col text-slate-900">
         <div className="flex-1">{children}</div>
-        <footer className="border-t border-slate-200 px-4 py-6 text-center text-sm text-slate-600">
-          <p>{BRAND.providedBy}</p>
+        <footer className="mt-16 border-t border-white/5 px-4 py-8 text-center text-xs text-slate-500">
+          <p><span className="font-semibold text-slate-700">{BRAND.name}</span> ({BRAND.nameTh}) · {BRAND.providedBy}</p>
         </footer>
       </body>
     </html>

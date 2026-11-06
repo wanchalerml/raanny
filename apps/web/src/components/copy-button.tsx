@@ -7,7 +7,7 @@ export function CopyButton({ text, label = "คัดลอก" }: { text: strin
   return (
     <button
       type="button"
-      className="rounded-md border border-slate-300 px-3 py-1 text-sm hover:bg-slate-50"
+      className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${done ? "border-green-700/50 text-green-700" : "border-white/15 text-slate-800 hover:border-white/30 hover:bg-white/5"}`}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);

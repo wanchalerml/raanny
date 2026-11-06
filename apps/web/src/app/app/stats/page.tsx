@@ -5,6 +5,7 @@ import { getEnv } from "@/lib/server/env";
 import { requireViewer } from "@/lib/server/session";
 import { lastDays } from "@/lib/server/landing-view";
 import { BRAND } from "@/lib/brand";
+import { dailySeries, Funnel, Sparkline } from "@/components/charts";
 import { baht, groupStats, pickRange, totalStats, type LinkInfo, type StatsView } from "@/lib/stats";
 
 const VIEWS: { key: StatsView; label: string }[] = [
@@ -24,13 +25,17 @@ export default async function StatsPage({ searchParams }: PageProps<"/app/stats"
   const linkMap = new Map<string, LinkInfo>(links.map((l) => [l.id, { id: l.id, slug: l.slug, platform: l.platform }]));
   const lines = groupStats(rows, view, linkMap);
   const total = totalStats(lines);
+  const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+  const clickSeries = days <= 400 ? dailySeries(rows.map((r) => ({ day: r.day, value: r.unique_clicks })), from, to) : [];
+  const salesSeries = days <= 400 ? dailySeries(rows.map((r) => ({ day: r.day, value: r.sales_satang - r.refunds_satang })), from, to) : [];
   const q = (v: StatsView) => `/app/stats?${new URLSearchParams({ from, to, view: v })}`;
   const th = "px-2 py-2 text-right font-medium";
   const td = "px-2 py-2 text-right tabular-nums";
   return (
     <section className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold">สถิติ</h1>
+        <span className="eyebrow"><span className="eyebrow-dot" />Analytics · {from} → {to}</span>
+        <h1 className="mt-3 text-3xl font-bold">สถิติ</h1>
         <p className="mt-1 text-sm text-slate-600">ยอดซื้อเป็นเงินที่ลูกค้าจ่ายจริง ก่อน VAT หลังส่วนลด · ไม่แสดงชื่อลูกค้า · {BRAND.noIncomeGuarantee}</p>
       </div>
       <form method="get" className="flex flex-wrap items-end gap-3">
@@ -40,12 +45,34 @@ export default async function StatsPage({ searchParams }: PageProps<"/app/stats"
         <button className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">ดู</button>
         <a href={`/app/stats/export?${new URLSearchParams({ from, to })}`} className="text-sm underline">ส่งออก CSV</a>
       </form>
-      <nav className="flex gap-4 text-sm">
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="glass p-5 lg:col-span-1">
+          <p className="text-sm font-semibold">เส้นทางลูกค้า</p>
+          <div className="mt-4">
+            <Funnel steps={[
+              { label: "คลิก (ไม่ซ้ำ)", value: total.unique_clicks },
+              { label: "สมัคร Bisedd", value: total.signups },
+              { label: "ซื้อครั้งแรก", value: total.first_purchases },
+            ]} />
+          </div>
+        </div>
+        <div className="glass p-5">
+          <p className="text-xs text-slate-500">ผู้ชมไม่ซ้ำต่อวัน</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums">{total.unique_clicks.toLocaleString("th-TH")}</p>
+          {clickSeries.length > 0 && <Sparkline values={clickSeries} label="ผู้ชมไม่ซ้ำต่อวัน" />}
+        </div>
+        <div className="glass p-5">
+          <p className="text-xs text-slate-500">ยอดซื้อสุทธิต่อวัน (บาท)</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums">{baht(total.sales_satang - total.refunds_satang)}</p>
+          {salesSeries.length > 0 && <Sparkline values={salesSeries} label="ยอดซื้อสุทธิต่อวัน" />}
+        </div>
+      </div>
+      <nav className="flex gap-1 text-sm" aria-label="มุมมอง">
         {VIEWS.map((v) => (
-          <Link key={v.key} href={q(v.key)} className={v.key === view ? "font-bold underline" : "text-slate-600 hover:underline"}>{v.label}</Link>
+          <Link key={v.key} href={q(v.key)} className="nav-pill" aria-current={v.key === view ? "page" : undefined}>{v.label}</Link>
         ))}
       </nav>
-      <div className="overflow-x-auto">
+      <div className="glass overflow-x-auto p-2">
         <table className="w-full min-w-[640px] text-sm">
           <thead className="border-b border-slate-300 text-slate-600">
             <tr>
