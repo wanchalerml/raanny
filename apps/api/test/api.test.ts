@@ -393,3 +393,41 @@ describe("ID card photo → prefill (Kelvin 5 Nov 2569 \"อัพโหลด�
     expect((await req(ok)).status).toBe(503);
   });
 });
+
+describe("IC-12 POST /api/v1/events (Partner API 2026-12, M1)", () => {
+  const DINO = "dino-secret-0123456789abcdef0123456789";
+  const v2 = (over: Record<string, unknown> = {}) => ({
+    id: "evt_d1", type: "conversion", program: "dinotrak", created_at: new Date().toISOString().slice(0, 19) + "Z", api_version: "2026-12", livemode: true,
+    data: { conversion_ref: "player-1-tutorial", customer_ref: "player-1", code: "KRUA", kind: "tutorial", amount_satang: 0, occurred_at: new Date().toISOString().slice(0, 19) + "Z" },
+    ...over,
+  });
+  async function send(event: unknown, headers: Record<string, string>) {
+    return worker.fetch(new Request("https://raanny.bisedd.com/api/v1/events", { method: "POST", body: JSON.stringify(event), headers: { "content-type": "application/json", ...headers } }), env);
+  }
+  const raanny = async (event: unknown, secret = DINO) => ({ "raanny-signature": await signed(JSON.stringify(event), undefined, secret) });
+
+  it("takes a program's own signature, keeps test events apart, ignores re-sends, and credits on the next cron", async () => {
+    const p = await partner("krua", "KRUA");
+    await db.prepare(`UPDATE partners SET status = 'verified' WHERE id = ?`).bind(p.partnerId).run();
+    await db.prepare(`UPDATE programs SET status = 'active' WHERE id = 'dinotrak'`).run();
+    await db.prepare(`INSERT INTO program_enrollments (partner_id, program_id, status, accepted_terms_version, accepted_at, created_at, updated_at) VALUES (?, 'dinotrak', 'approved', '2026-12-draft', 1, 1, 1)`).bind(p.partnerId).run();
+    const e = v2();
+    expect((await send(e, await raanny(e))).status).toBe(503); // no secret set yet
+    env.PROGRAM_SECRET_DINOTRAK = DINO;
+    expect(await (await send(e, await raanny(e, "wrong-secret-0123456789abcdef0123"))).json()).toEqual({ error: "invalid_signature", reason: "mismatch" });
+    const bad = v2({ program: "nope" });
+    expect(await (await send(bad, await raanny(bad))).json()).toEqual({ error: "invalid_event", field: "program" });
+    const old = v2({ api_version: "2026-11-03" });
+    expect((await send(old, await raanny(old))).status).toBe(400);
+    const test = v2({ id: "evt_t1", livemode: false });
+    expect(await (await send(test, await raanny(test))).json()).toEqual({ received: true, duplicate: false, test: true });
+    expect(await (await send(e, await raanny(e))).json()).toEqual({ received: true, duplicate: false, test: false });
+    expect(await (await send(e, await raanny(e))).json()).toEqual({ received: true, duplicate: true, test: false });
+    // Bisedd may send for any program with its own signature (M2)
+    const fromBisedd = v2({ id: "evt_b1", type: "payment.succeeded", data: { payment_ref: "py_x" } });
+    expect(await (await send(fromBisedd, { "bisedd-signature": await signed(JSON.stringify(fromBisedd)) })).json()).toEqual({ received: true, duplicate: false, test: false });
+    await cron("*/5 * * * *", Date.now());
+    expect(await db.prepare(`SELECT kind, amount_satang, program_id FROM ledger_entries WHERE partner_id = ?`).bind(p.partnerId).all().then((r) => r.results))
+      .toEqual([{ kind: "commission", amount_satang: 2000, program_id: "dinotrak" }]);
+  });
+});

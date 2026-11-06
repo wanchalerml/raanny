@@ -4,6 +4,7 @@ import {
   actorForSession, jobsStatus, schemaStatus, applyPricing, bkkDate, createPayoutBatch, dataKeysFromEnv, draftBatchesToPrice, markSynced, PAY_RUN_HOUR_BKK,
   pendingBiseddSync, recordPriceError, KIT_KINDS, KIT_TYPES, MAX_KIT_BYTES, newKitKey, openKitAsset, recordKitAsset, hasRole, FILE_PURPOSES, FILE_TYPES, getSessionUser, lookupCodeForBisedd, MAX_FILE_BYTES, newFileKey, openFile, recordFile, previousDay, processInboundEvents, queueCloseDays, rateLimit, reconcileDay, recordInboundEvent,
   recordReconcileError, runCloses, sha256Hex, type Actor, type D1Database, type Envelope, envelopeProblem,
+  envelopeV2Problem, getProgram, recordProgramEvent, type EnvelopeV2,
 } from "@raanny/db";
 import { safeEqual, verifySignature } from "./signature";
 import { MAX_OCR_BYTES, OCR_MODEL_DEFAULT, OCR_PROMPT, parseIdCard, toBase64 } from "./ocr";
@@ -25,6 +26,8 @@ export interface Env {
   RAANNY_OCR_MODEL?: string;
   /** FR-R64: decrypts the payee's tax ID for IC-05 (same value as raanny-web's) */
   RAANNY_DATA_KEY?: string;
+  /** IC-12 (M1): one signing secret per program that sends its own events, named by programs.webhook_secret_ref */
+  [secret: `PROGRAM_SECRET_${string}`]: string | undefined;
 }
 
 const JSON_HEADERS: Record<string, string> = {
@@ -212,6 +215,50 @@ async function biseddEvent(request: Request, env: Env): Promise<Response> {
   return json({ received: true, duplicate });
 }
 
+/**
+ * IC-12 (M1, Partner API 2026-12): {id, type, program, created_at, api_version, livemode, data} signed with
+ * Bisedd-Signature (Bisedd, any program — M2) or Raanny-Signature (the program's own secret, same scheme as IC-03).
+ * The body is parsed before the check only to know which program's secret to use; nothing is stored unless it matches.
+ */
+async function programEvent(request: Request, env: Env): Promise<Response> {
+  const length = Number(request.headers.get("content-length") ?? "0");
+  if (length > MAX_BODY) return json({ error: "too_large" }, 413);
+  const body = await request.text();
+  if (body.length > MAX_BODY) return json({ error: "too_large" }, 413);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return json({ error: "invalid_json" }, 400);
+  }
+  const problem = envelopeV2Problem(parsed);
+  if (problem) return json({ error: "invalid_event", field: problem }, 400);
+  const e = parsed as EnvelopeV2;
+  const program = await getProgram(env.DB, e.program);
+  if (!program) {
+    console.warn(JSON.stringify({ webhook: "unknown_program", program: e.program }));
+    return json({ error: "invalid_event", field: "program" }, 400);
+  }
+  const biseddHeader = request.headers.get("bisedd-signature");
+  let actor: Actor;
+  let secret: string | undefined;
+  if (biseddHeader) {
+    secret = env.BISEDD_WEBHOOK_SECRET;
+    actor = BISEDD;
+  } else {
+    secret = program.webhook_secret_ref ? env[program.webhook_secret_ref as `PROGRAM_SECRET_${string}`] : undefined;
+    actor = { kind: "system", job: `program:${program.id}` };
+  }
+  if (!secret) return json({ error: "not_configured" }, 503);
+  const check = await verifySignature(biseddHeader ?? request.headers.get("raanny-signature"), body, secret, Date.now());
+  if (check !== "ok") {
+    console.warn(JSON.stringify({ webhook: "rejected", program: program.id, reason: check }));
+    return json({ error: "invalid_signature", reason: check }, 400);
+  }
+  const r = await recordProgramEvent(env.DB, actor, e);
+  return json({ received: true, duplicate: r.duplicate, test: r.test });
+}
+
 async function fetchBiseddList(env: Env, list: "payments" | "refunds", day: string): Promise<unknown[]> {
   const res = await fetch(`${env.BISEDD_API_URL}/partner/v1/${list}?date=${day}`, {
     headers: { authorization: `Bearer ${env.BISEDD_PARTNER_API_KEY}`, accept: "application/json" },
@@ -294,6 +341,7 @@ export default {
     const code = url.pathname.match(/^\/api\/v1\/codes\/([^/]{1,100})$/);
     if (code && request.method === "GET") return codeLookup(request, env, code[1]);
     if (url.pathname === "/api/v1/bisedd/events" && request.method === "POST") return biseddEvent(request, env);
+    if (url.pathname === "/api/v1/events" && request.method === "POST") return programEvent(request, env);
     if (url.pathname === "/api/v1/files" && request.method === "PUT") return uploadFile(request, env, url);
     const file = url.pathname.match(/^\/api\/v1\/files\/(f_[a-z0-9]{20})$/);
     if (file && request.method === "GET") return downloadFile(request, env, file[1]);
