@@ -24,9 +24,9 @@
 
 ## 3) งานค้าง / รอ Kelvin
 - หน้างานค้าง https://claude.ai/artifact/38DSNke8yvnGcQETHjHJUA (`chat == "brand"`) · แผนงาน https://claude.ai/artifact/1vwRdNWazsQyHfFAKvvD5q doc `brand-raanly`
-- **brand-26 M0 = เกณฑ์ผ่าน R4:** อีเมล Google ของผู้อนุมัติจ่ายที่ไม่ใช่ Kelvin → KOOL วาง `INSERT INTO staff_roles … 'payout_approver'` + `audit_log` ใน D1 Console · Kelvin เพิ่มรายการปรับยอดทดสอบ ≥ 500 บาทที่ `/admin/partners` → รอบ 06:00 → Bisedd คำนวณภาษี → อนุมัติ → โอนจริง → บันทึกโอนแล้ว → 50 ทวิ
-- **brand-30 M1 ฐานหลายโปรแกรม → หัวข้อ 7** เริ่มหลัง M0 จบเท่านั้น
-- brand-28 (Q-R4-1) สำนักงานบัญชีผูก 24 เดือน: ประเภทพาร์ทเนอร์ ใครรับรอง อัตรา
+- **brand-26 M0 = เกณฑ์ผ่าน R4 (Kelvin 6 พ.ย. "ข้ามไปก่อน"):** อีเมล Google ของผู้อนุมัติจ่ายที่ไม่ใช่ Kelvin → KOOL วาง `INSERT INTO staff_roles … 'payout_approver'` + `audit_log` ใน D1 Console · Kelvin เพิ่มรายการปรับยอดทดสอบ ≥ 500 บาทที่ `/admin/partners` → รอบ 06:00 → Bisedd คำนวณภาษี → อนุมัติ → โอนจริง → บันทึกโอนแล้ว → 50 ทวิ
+- **brand-30 M1 ฐานหลายโปรแกรม:** Kelvin 6 พ.ย. "#ทำได้เลย" (ข้าม brand-26/28 ไปก่อน) → **ทำเสร็จบน branch `m1-programs`** (test 135 ผ่าน) · รอ KOOL วาง `docs/ops/d1-console-0010.sql` + Kelvin อนุมัติ merge (brand-32) · รายละเอียด `docs/milestones/M1.md` · คำถาม Q-M1-1–4 (brand-33) · M2 = แชท bisedd-backend ใส่ `program` ใน event
+- brand-28 (Q-R4-1) สำนักงานบัญชีผูก 24 เดือน: ประเภทพาร์ทเนอร์ ใครรับรอง อัตรา (Kelvin 6 พ.ย. "ข้ามไปก่อน")
 - brand-09 ฝั่ง Bisedd: ลูกค้า 1 รายได้โปรแกรมเดียว ก่อนเปิดแนะนำเพื่อน 1 ธ.ค. (งานแชท bisedd-backend)
 - R6 เปิดทดลอง: หลังนักกฎหมาย (brand-10) + /terms /privacy ฉบับใหม่ · ก่อนนั้น `partner_signup` = staff_only
 - งานของ Kelvin อื่น: brand-01 เครื่องหมายการค้า · 02 @raanny โซเชียล · 11 เพจทางการ · Q-D1–D3

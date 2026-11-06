@@ -261,6 +261,23 @@ Raanny นับคลิก ส่วน Bisedd เป็นผู้บัน�
 - secret ฝั่ง Bisedd: Vault `raanny_webhook_secret`, `raanny_partner_api_key` + Worker secret `RAANNY_LOOKUP_KEY` (Kelvin ตั้งเอง)
 - รหัสพาร์ทเนอร์กับส่วนลดแนะนำเพื่อนตอนนี้ใช้คู่กันได้ (รอ brand-09, Bisedd QUESTIONS #215)
 
+## หลายโปรแกรม (M1, brand-30 — แผน "Raanny เครือข่ายนักการตลาด" Kelvin อนุมัติ 6 พ.ย. 2569)
+
+Raanny เป็นเครือข่ายนักการตลาดของ HASHBX: สมัครครั้งเดียว เลือกโปรแกรม (ผู้ขาย) ที่จะแนะนำ แต่ละโปรแกรมมีกติกาของตัวเอง ค่าแนะนำทุกโปรแกรมรวมโอนยอดเดียวต่อรอบ · Bisedd = โปรแกรมที่ 1 ทุกอย่างเดิมทำงานเหมือนเดิม (FR-R60–R65 ใช้ไปแล้วใน SPEC-D1 จึงเริ่มที่ FR-R70)
+
+| FR | ข้อกำหนด |
+| --- | --- |
+| FR-R70 | ตาราง `programs` (ชื่อ ผู้ขาย ปลายทาง `landing_url` รองรับ `{code}` `{rclk}` `{campaign}` แหล่ง event `source_kind` = bisedd_webhook / webhook / manual · `rule_json` · `attribution_days` · `bind_months` · `hold_days` (ว่าง = ค่าตั้ง `payout_hold_days`) · `webhook_secret_ref` = ชื่อ Worker secret `PROGRAM_SECRET_*` ไม่เก็บค่าใน D1 · สถานะ draft/active/paused) · `program_enrollments` พาร์ทเนอร์ × โปรแกรม (ยอมรับข้อกำหนดเวอร์ชันไหน) · โปรแกรมภายในอนุมัติเองเมื่อพาร์ทเนอร์ยืนยันตัวตนผ่าน · ทุกคนอยู่ในโปรแกรม Bisedd ตั้งแต่สมัคร · เปิด/ปิด/แก้กติกาเฉพาะแอดมิน ลง audit |
+| FR-R71 | กติกา (`packages/commission-core/src/programs.ts`): `tiered` = ขั้นบันไดรายวันเดิม (Bisedd, ปิดยอดทุกคืน) · `percent` {bp, cap_satang?} · `fixed` {amount_satang หรือ packages} · ทั้งสองแบบมี `per` (conversion / first_order) · `kinds` · `split` [{stage, bp}] รวม 10000 · `cap_month_satang` · ปัดลงเป็นสตางค์ · คิดตามกติกา ณ เวลาที่บันทึก |
+| FR-R72 | ลิงก์หนึ่งเส้น = หนึ่งโปรแกรมที่พาร์ทเนอร์เข้าร่วม · `/p/<รหัส>/<ชื่อ>` ของโปรแกรมอื่นแสดงหน้าแนะนำของโปรแกรมนั้น (ชื่อผู้ขาย "ผู้แนะนำได้รับค่าตอบแทน" "ไม่มีการรับประกันรายได้") ปุ่มไป `landing_url` พร้อมรหัส + เลขคลิก · `/p/<รหัส>` = หน้า Bisedd + รายการโปรแกรมอื่นของพาร์ทเนอร์ · คลิกเก็บ `program_id` |
+| FR-R73 | conversion (`conversions`): ผู้แนะนำ = ลูกค้าที่ผูกไว้ในโปรแกรม (`program_customers`, `bind_months`) > รหัสที่ส่งมา > คลิกของโปรแกรมเดียวกันภายใน `attribution_days` · พาร์ทเนอร์ต้องเข้าร่วม (อนุมัติแล้ว) · ค่าแนะนำ > 0 ลง `ledger_entries` (`program_id`, ref `conversions`) · `conversion_ref` ซ้ำในโปรแกรมเดียวกัน = ไม่นับซ้ำ · `conversion.reversed` = หักคืนเท่าที่เคยให้ · โปรแกรม draft/paused บันทึกแต่ไม่ให้ค่าแนะนำ |
+| FR-R74 | แอดมินยืนยัน conversion ด้วยมือที่ `/admin/conversions` เฉพาะโปรแกรม `source_kind = manual` (cars-rental, platform-build) · พาร์ทเนอร์ยังไม่เข้าร่วม = ปฏิเสธไม่บันทึก · ยกเลิกได้พร้อมเหตุผล |
+| FR-R75 | `/app/earnings` แสดงค่าแนะนำสุทธิแยกตามโปรแกรม · `/app/programs` แสดงกติกาเป็นภาษาไทยและข้อกำหนดหลายโปรแกรม `2026-12-draft` (ร่าง รอนักกฎหมายพร้อม brand-10) |
+| FR-R76 | รอบจ่าย: รายการเดียวต่อคนต่อวันรวมทุกโปรแกรม (IC-05 เหมือนเดิม) · ค่าแนะนำของแต่ละโปรแกรมโอนได้เมื่อครบ `hold_days` ของโปรแกรมนั้น · ขั้นต่ำโอนรวม `min_payout_satang` (500 บาท) |
+| FR-R77 | ห้ามเหมือนเดิมทุกโปรแกรม: ชั้นเดียว ไม่มีค่าสมัคร ไม่มีรางวัลตามจำนวนคนชวน ไม่สัญญารายได้ · ไม่เก็บ secret ใน D1 · ไม่เปิด `partner_signup` ให้คนทั่วไป |
+
+- **IC-12 Partner API รุ่น `2026-12`:** `POST /api/v1/events` ซอง `{id, type, program, created_at, api_version: "2026-12", livemode, data}` · ลงนามได้ 2 แบบ: `Bisedd-Signature` (secret เดิม ส่งได้ทุกโปรแกรม = M2) หรือ `Raanny-Signature` (secret ของโปรแกรม `PROGRAM_SECRET_<SLUG>` รูปแบบเดียวกับ IC-03) · type = ของ IC-03 ทั้งหมด + `conversion` `{conversion_ref, customer_ref?, code?, click_id?, kind: lead/signup/tutorial/order, amount_satang (ก่อน VAT, 0 ได้), occurred_at, stage?, package?}` + `conversion.reversed` `{conversion_ref, reason}` · `livemode=false` เก็บใน `test_events` ไม่เข้าบัญชี · กันซ้ำด้วย `id` (ต่อโปรแกรม) และ `conversion_ref` · ตอบ `{received, duplicate, test}` · `program` ไม่รู้จัก = 400 · IC-03 รุ่น `2026-11-03` ที่ `/api/v1/bisedd/events` ไม่เปลี่ยน (ถือเป็นโปรแกรม bisedd) · event ชนิด IC-03 ของโปรแกรมอื่นเก็บไว้ ใช้ตั้งแต่ M2
+
 ## ความปลอดภัย PDPA และลำดับงาน
 
 raanny.bisedd.com กับ app.bisedd.com เป็น same-site ช่องโหว่ใน Raanny กระทบ Bisedd ได้ จึงต้องเข้มกว่าเว็บทั่วไป
