@@ -5,6 +5,7 @@ import { auditStatement } from "./audit";
 import { resolveCode } from "./codes";
 import { newId } from "./ids";
 import { recordWhtIssued } from "./payouts";
+import { planConversion, planConversionReversal } from "./programs";
 import { getSetting } from "./settings";
 import { bkkDate } from "./time";
 
@@ -97,8 +98,88 @@ export async function recordInboundEvent(
 }
 
 type InboundRow = {
-  event_id: string; type: string; data: string; source: "webhook" | "reconcile"; received_at: number; attempts: number;
+  event_id: string; type: string; data: string; source: "webhook" | "reconcile"; received_at: number; attempts: number; program_id: string;
 };
+
+// ---------------------------------------------------------------------------------------------------------------
+// Partner API 2026-12 (IC-12, M1): one envelope for every program — {id, type, program, created_at, api_version,
+// livemode, data}. Live events join the same inbox as IC-03 (event_id prefixed by the program unless it is Bisedd);
+// test events (livemode=false) are only kept in test_events. IC-03 (2026-11-03, no "program") is unchanged.
+// ---------------------------------------------------------------------------------------------------------------
+
+export const API_VERSION_V2 = "2026-12";
+export const EVENT_TYPES_V2 = [...EVENT_TYPES, "conversion", "conversion.reversed"] as const;
+export type EnvelopeV2 = Envelope & { program: string; livemode: boolean };
+
+export function envelopeV2Problem(e: unknown): string | null {
+  // the IC-03 checks, except api_version which is "2026-12" here, not a date
+  const p = envelopeProblem(e && typeof e === "object" && !Array.isArray(e) ? { ...(e as object), api_version: "2026-11-03" } : e);
+  if (p) return p;
+  const o = e as Record<string, unknown>;
+  if ((o.id as string).length > 79) return "id";
+  if (o.api_version !== API_VERSION_V2) return "api_version";
+  if (typeof o.program !== "string" || !/^[a-z0-9-]{2,40}$/.test(o.program)) return "program";
+  if (typeof o.livemode !== "boolean") return "livemode";
+  return null;
+}
+
+/**
+ * Stores one verified 2026-12 event. The caller has checked the signature of the program's secret (or Bisedd's).
+ * Returns duplicate for a re-send, test for livemode=false (never processed into the ledger).
+ */
+export async function recordProgramEvent(
+  db: D1Database, actor: Actor, e: EnvelopeV2, now: number = Date.now(),
+): Promise<{ duplicate: boolean; test: boolean }> {
+  if (actor.kind !== "bisedd" && actor.kind !== "system") throw new DbAuthError("requires a signed sender");
+  const problem = envelopeV2Problem(e);
+  if (problem) throw new DbInputError(`invalid event: ${problem}`);
+  const program = await db.prepare(`SELECT id FROM programs WHERE id = ?`).bind(e.program).first();
+  if (!program) throw new DbInputError("invalid event: program");
+  const eventId = e.program === "bisedd" ? e.id : `${e.program}:${e.id}`;
+  if (!e.livemode) {
+    const r = await db
+      .prepare(`INSERT INTO test_events (event_id, program_id, type, data, received_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (event_id) DO NOTHING`)
+      .bind(eventId, e.program, e.type, JSON.stringify(e.data), now)
+      .run();
+    return { duplicate: (r.meta.changes ?? 0) === 0, test: true };
+  }
+  const known = (EVENT_TYPES_V2 as readonly string[]).includes(e.type);
+  const res = await db
+    .prepare(
+      `INSERT INTO inbound_events (event_id, type, api_version, created_at, data, source, received_at, status, next_attempt_at, processed_at, result, program_id)
+       VALUES (?, ?, ?, ?, ?, 'webhook', ?, ?, ?, ?, ?, ?) ON CONFLICT (event_id) DO NOTHING`,
+    )
+    .bind(eventId, e.type, e.api_version, parseTime(e.created_at)!, JSON.stringify(e.data), now,
+      known ? "pending" : "ignored", now, known ? null : now, known ? null : "unknown event type", e.program)
+    .run();
+  return { duplicate: (res.meta.changes ?? 0) === 0, test: false };
+}
+
+async function applyConversionEvent(db: D1Database, actor: Actor, row: InboundRow, d: Record<string, unknown>, now: number): Promise<Outcome> {
+  const occurredAt = parseTime(d.occurred_at);
+  const kinds = ["lead", "signup", "tutorial", "order"];
+  const ref = typeof d.conversion_ref === "string" ? d.conversion_ref : "";
+  if (!/^[A-Za-z0-9_:.-]{1,80}$/.test(ref)) return { kind: "failed", result: "conversion_ref" };
+  if (typeof d.kind !== "string" || !kinds.includes(d.kind)) return { kind: "failed", result: "kind" };
+  if (!isSatang(d.amount_satang)) return { kind: "failed", result: "amount_satang" };
+  if (occurredAt === null) return { kind: "failed", result: "occurred_at" };
+  const plan = await planConversion(db, actor, {
+    programId: row.program_id, conversionRef: ref, eventId: row.event_id,
+    code: optStr(d.code, 32), clickId: optStr(d.click_id, 40), customerRef: optStr(d.customer_ref, 64),
+    kind: d.kind as "lead" | "signup" | "tutorial" | "order", stage: optStr(d.stage, 20), package: optStr(d.package, 20),
+    amountSatang: d.amount_satang, occurredAt, source: "webhook",
+  }, now);
+  if (plan.duplicate) return { kind: "ignored", result: `duplicate conversion ${plan.id}` };
+  return { kind: "done", result: `${plan.status} ${plan.commission_satang}${plan.reason ? ` (${plan.reason})` : ""}`, statements: plan.statements };
+}
+
+async function applyConversionReversed(db: D1Database, actor: Actor, row: InboundRow, d: Record<string, unknown>, now: number): Promise<Outcome> {
+  const ref = typeof d.conversion_ref === "string" ? d.conversion_ref : "";
+  const plan = await planConversionReversal(db, actor, row.program_id, ref, optStr(d.reason, 200) ?? "reversed by seller", now);
+  if (!plan.found) return { kind: "wait", result: "conversion not received yet" };
+  if (!plan.statements.length) return { kind: "ignored", result: "already reversed" };
+  return { kind: "done", result: `reversed, clawback ${plan.clawback_satang}`, statements: plan.statements };
+}
 
 type Outcome =
   | { kind: "done"; result: string; statements: D1PreparedStatement[] }
@@ -126,7 +207,7 @@ export async function processInboundEvents(
   const limit = Math.min(Math.max(opts.limit ?? 25, 1), 100);
   const { results } = await db
     .prepare(
-      `SELECT event_id, type, data, source, received_at, attempts FROM inbound_events
+      `SELECT event_id, type, data, source, received_at, attempts, program_id FROM inbound_events
        WHERE status = 'pending' AND next_attempt_at <= ?
        ORDER BY received_at,
                 CASE type WHEN 'referral.attributed' THEN 0 WHEN 'referral.changed' THEN 1 WHEN 'payment.succeeded' THEN 2 ELSE 3 END,
@@ -177,6 +258,10 @@ export async function processInboundEvents(
 
 function applyEvent(db: D1Database, actor: Actor, row: InboundRow, now: number): Promise<Outcome> {
   const data = JSON.parse(row.data) as Record<string, unknown>;
+  if (row.type === "conversion") return applyConversionEvent(db, actor, row, data, now);
+  if (row.type === "conversion.reversed") return applyConversionReversed(db, actor, row, data, now);
+  // M1: Bisedd's payment events for other programs arrive in M2 (handover section 8); until then they are kept, not used
+  if (row.program_id !== "bisedd") return Promise.resolve({ kind: "ignored", result: `${row.type} for program ${row.program_id} is handled from M2` });
   switch (row.type) {
     case "referral.attributed":
       return applyAttributed(db, actor, row, data, now);

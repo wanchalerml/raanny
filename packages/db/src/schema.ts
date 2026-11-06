@@ -12,6 +12,7 @@ export const SCHEMA_TABLES: Record<string, string[]> = {
   "0007": ["kit_assets", "scripts", "violations"],
   "0008": [],
   "0009": [],
+  "0010": ["programs", "program_enrollments", "program_customers", "conversions", "test_events"],
 };
 
 /** Columns added with ALTER TABLE (a Console run can stop before them while the tables exist). */
@@ -20,6 +21,7 @@ export const SCHEMA_COLUMNS: Record<string, [table: string, column: string][]> =
   "0005": [["partners", "verified_at"]],
   "0007": [["partners", "suspended_reason"]],
   "0009": [["payout_items", "tax_invoice_no"], ["payout_items", "tax_invoice_date"], ["payout_items", "tax_invoice_file_id"], ["payout_items", "tax_invoice_at"]],
+  "0010": [["sales", "program_id"], ["ledger_entries", "program_id"], ["clicks", "program_id"], ["links", "program_id"], ["inbound_events", "program_id"]],
 };
 
 /** Text a rebuilt table's definition must contain (a CHECK that was widened). */

@@ -1,4 +1,3 @@
-import { addDays } from "@raanny/commission-core";
 import type { D1Database, D1PreparedStatement } from "./d1-types";
 import { DbAuthError, DbInputError, hasRole, requirePartner, requireRole, type Actor } from "./actor";
 import { auditStatement } from "./audit";
@@ -73,7 +72,9 @@ export async function createPayoutBatch(db: D1Database, actor: Actor, payDate: s
     .prepare(
       `SELECT p.id AS partner_id, p.type, k.id AS kyc_id, k.legal_name, b.id AS bank_id,
               (SELECT coalesce(sum(amount_satang), 0) FROM ledger_entries l WHERE l.partner_id = p.id) AS balance,
-              (SELECT coalesce(sum(amount_satang), 0) FROM ledger_entries l WHERE l.partner_id = p.id AND l.kind = 'commission' AND l.entry_date > ?1) AS young
+              -- M1: each program's hold_days (NULL = the payout_hold_days setting) decides when its commission is payable
+              (SELECT coalesce(sum(l.amount_satang), 0) FROM ledger_entries l LEFT JOIN programs g ON g.id = l.program_id
+                WHERE l.partner_id = p.id AND l.kind = 'commission' AND l.entry_date > date(?1, '-' || coalesce(g.hold_days, ?2) || ' days')) AS young
        FROM partners p
        JOIN partner_kyc k ON k.id = (SELECT id FROM partner_kyc WHERE partner_id = p.id AND status <> 'replaced' ORDER BY submitted_at DESC LIMIT 1)
        JOIN partner_bank_accounts b ON b.id = (SELECT id FROM partner_bank_accounts WHERE partner_id = p.id AND status <> 'replaced' ORDER BY submitted_at DESC LIMIT 1)
@@ -82,7 +83,7 @@ export async function createPayoutBatch(db: D1Database, actor: Actor, payDate: s
          AND NOT EXISTS (SELECT 1 FROM payout_items i WHERE i.partner_id = p.id AND i.status IN ${OPEN_ITEM})
        ORDER BY p.id`,
     )
-    .bind(addDays(payDate, -rules.hold_days))
+    .bind(payDate, rules.hold_days)
     .all<{ partner_id: string; type: "individual" | "juristic"; kyc_id: string; legal_name: string; bank_id: string; balance: number; young: number }>();
   const lines = results.map((r) => ({ ...r, amount: r.balance - r.young }));
   const payable = lines.filter((r) => r.amount >= rules.min_satang);

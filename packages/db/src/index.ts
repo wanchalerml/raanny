@@ -18,3 +18,4 @@ export * from "./staff";
 export * from "./time";
 export * from "./verification";
 export type * from "./d1-types";
+export * from "./programs";

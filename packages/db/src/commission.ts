@@ -139,7 +139,7 @@ export async function closePartnerDay(db: D1Database, actor: Actor, partnerId: s
   const { results: pool } = await db
     .prepare(
       `SELECT id, sale_date, amount_satang - refunded_satang AS amount, dispute_status FROM sales
-       WHERE partner_id = ? AND status = 'pooled' AND sale_date <= ? AND (livemode = 1 OR ? = 1) ORDER BY sale_date, id`,
+       WHERE partner_id = ? AND status = 'pooled' AND sale_date <= ? AND (livemode = 1 OR ? = 1) AND program_id = 'bisedd' ORDER BY sale_date, id`,
     )
     .bind(partnerId, day, test)
     .all<PoolRow>();

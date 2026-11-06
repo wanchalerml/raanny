@@ -2,6 +2,7 @@ import type { D1Database } from "./d1-types";
 import { DbInputError, requirePartner, type Actor } from "./actor";
 import { auditStatement } from "./audit";
 import { newId } from "./ids";
+import { canUseProgram } from "./programs";
 
 // FR-R13: one link per clip, /p/<code>/<slug>.
 export const PLATFORMS = ["tiktok", "youtube", "facebook", "instagram", "line", "other"] as const;
@@ -25,15 +26,19 @@ export type LinkRow = {
   archived_at: number | null;
   clicks: number;
   unique_clicks: number;
+  program_id: string;
 };
 
 export async function createLink(
   db: D1Database,
   actor: Actor,
-  input: { slug: string; platform: string; label?: string | null },
+  input: { slug: string; platform: string; label?: string | null; programId?: string },
   now: number = Date.now(),
 ): Promise<string> {
   const partnerId = requirePartner(actor);
+  const programId = input.programId ?? "bisedd";
+  // M1 (FR-R70): a link belongs to one program, which the partner must have joined
+  if (!(await canUseProgram(db, partnerId, programId))) throw new DbInputError("เข้าร่วมโปรแกรมนี้ก่อนสร้างลิงก์");
   const slug = normalizeSlug(input.slug);
   if (!PLATFORMS.includes(input.platform as Platform)) throw new DbInputError("เลือกแพลตฟอร์ม");
   const label = input.label?.replace(/\s+/g, " ").trim().slice(0, 80) || null;
@@ -46,9 +51,9 @@ export async function createLink(
   const id = newId("l");
   await db.batch([
     db
-      .prepare(`INSERT INTO links (id, partner_id, slug, platform, label, created_at) VALUES (?, ?, ?, ?, ?, ?)`)
-      .bind(id, partnerId, slug, input.platform, label, now),
-    auditStatement(db, actor, "link.create", { table: "links", id }, { slug, platform: input.platform }, now),
+      .prepare(`INSERT INTO links (id, partner_id, slug, platform, label, created_at, program_id) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+      .bind(id, partnerId, slug, input.platform, label, now, programId),
+    auditStatement(db, actor, "link.create", { table: "links", id }, { slug, platform: input.platform, program_id: programId }, now),
   ]);
   return id;
 }
@@ -58,7 +63,7 @@ export async function listMyLinks(db: D1Database, actor: Actor, opts: { includeA
   const partnerId = requirePartner(actor);
   const { results } = await db
     .prepare(
-      `SELECT l.id, l.slug, l.platform, l.label, l.created_at, l.archived_at,
+      `SELECT l.id, l.slug, l.platform, l.label, l.created_at, l.archived_at, l.program_id,
               coalesce(sum(d.clicks), 0) AS clicks, coalesce(sum(d.unique_clicks), 0) AS unique_clicks
        FROM links l LEFT JOIN click_daily d ON d.partner_id = l.partner_id AND d.link_id = l.id
        WHERE l.partner_id = ?1 AND (?2 = 1 OR l.archived_at IS NULL)
@@ -80,13 +85,13 @@ export async function archiveLink(db: D1Database, actor: Actor, linkId: string, 
 }
 
 /** Public lookup for /p/<code>/<slug>. */
-export async function resolveLink(db: D1Database, partnerId: string, slugInput: string): Promise<{ id: string; platform: Platform } | null> {
+export async function resolveLink(db: D1Database, partnerId: string, slugInput: string): Promise<{ id: string; platform: Platform; program_id: string } | null> {
   let slug: string;
   try {
     slug = normalizeSlug(slugInput);
   } catch {
     return null;
   }
-  return db.prepare(`SELECT id, platform FROM links WHERE partner_id = ? AND slug = ?`).bind(partnerId, slug)
-    .first<{ id: string; platform: Platform }>();
+  return db.prepare(`SELECT id, platform, program_id FROM links WHERE partner_id = ? AND slug = ?`).bind(partnerId, slug)
+    .first<{ id: string; platform: Platform; program_id: string }>();
 }

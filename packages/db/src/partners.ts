@@ -107,6 +107,9 @@ export async function createPartner(
         )
         .bind(partnerId, actor.userId, input.type, displayName, PARTNER_AGREEMENT_VERSION, now, now, now),
       db.prepare(`INSERT INTO referral_codes (code, partner_id, is_primary, created_at) VALUES (?, ?, 1, ?)`).bind(code, partnerId, now),
+      // M1: joining Raanny = joining the Bisedd programme (program 1), on the agreement accepted here
+      db.prepare(`INSERT INTO program_enrollments (partner_id, program_id, status, accepted_terms_version, accepted_at, approved_by, approved_at, created_at, updated_at)
+                  VALUES (?, 'bisedd', 'approved', ?, ?, 'signup', ?, ?, ?)`).bind(partnerId, PARTNER_AGREEMENT_VERSION, now, now, now, now),
       auditStatement(db, { ...actor, partnerId }, "partner.create", { table: "partners", id: partnerId },
         { type: input.type, agreement_version: PARTNER_AGREEMENT_VERSION }, now),
     ]);

@@ -144,3 +144,6 @@ export function holdReason(h: HoldInput): string | null {
   if (h.disputeOpen) reasons.push("dispute");
   return reasons.length ? reasons.join(",") : null;
 }
+
+// M1 (brand-30): per-program rule sets
+export * from "./programs";

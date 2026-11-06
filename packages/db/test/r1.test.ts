@@ -189,7 +189,7 @@ describe("FR-R13 links", () => {
     await archiveLink(db, a, id, T0 + 1);
     expect(await listMyLinks(db, a)).toEqual([]);
     expect(await listMyLinks(db, a, { includeArchived: true })).toHaveLength(1);
-    expect(await resolveLink(db, (a as { partnerId: string }).partnerId, "EP3")).toEqual({ id, platform: "tiktok" });
+    expect(await resolveLink(db, (a as { partnerId: string }).partnerId, "EP3")).toEqual({ id, platform: "tiktok", program_id: "bisedd" });
     expect(await resolveLink(db, (a as { partnerId: string }).partnerId, "../x")).toBeNull();
   });
 });

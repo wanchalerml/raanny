@@ -35,6 +35,8 @@ export type ClickInput = {
   refHost: string | null;
   uaClass: UaClass;
   visitorHash: string;
+  /** M1: the link's program ('bisedd' for the main page and old links) */
+  programId?: string;
 };
 
 /** Returns the click id (used as `rclk` in the link to Bisedd, IC-01), or null for bots. */
@@ -60,10 +62,10 @@ export async function recordClick(db: D1Database, input: ClickInput): Promise<st
   await db.batch([
     db
       .prepare(
-        `INSERT INTO clicks (id, partner_id, link_id, code, at, day, ref_host, ua_class, visitor_hash, is_unique)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO clicks (id, partner_id, link_id, code, at, day, ref_host, ua_class, visitor_hash, is_unique, program_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .bind(id, input.partnerId, input.linkId, input.code, input.at, day, input.refHost, input.uaClass, input.visitorHash, unique),
+      .bind(id, input.partnerId, input.linkId, input.code, input.at, day, input.refHost, input.uaClass, input.visitorHash, unique, input.programId ?? "bisedd"),
     db
       .prepare(
         `INSERT INTO click_daily (partner_id, link_id, day, clicks, unique_clicks) VALUES (?, ?, ?, 1, ?)
