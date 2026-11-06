@@ -25,7 +25,8 @@
 ## 3) งานค้าง / รอ Kelvin
 - หน้างานค้าง https://claude.ai/artifact/38DSNke8yvnGcQETHjHJUA (`chat == "brand"`) · แผนงาน https://claude.ai/artifact/1vwRdNWazsQyHfFAKvvD5q doc `brand-raanly`
 - **brand-26 M0 = เกณฑ์ผ่าน R4 (Kelvin 6 พ.ย. "ข้ามไปก่อน"):** อีเมล Google ของผู้อนุมัติจ่ายที่ไม่ใช่ Kelvin → KOOL วาง `INSERT INTO staff_roles … 'payout_approver'` + `audit_log` ใน D1 Console · Kelvin เพิ่มรายการปรับยอดทดสอบ ≥ 500 บาทที่ `/admin/partners` → รอบ 06:00 → Bisedd คำนวณภาษี → อนุมัติ → โอนจริง → บันทึกโอนแล้ว → 50 ทวิ
-- **brand-30 M1 ฐานหลายโปรแกรม:** Kelvin 6 พ.ย. "#ทำได้เลย" (ข้าม brand-26/28 ไปก่อน) → **ทำเสร็จบน branch `m1-programs`** (test 135 ผ่าน) · รอ KOOL วาง `docs/ops/d1-console-0010.sql` + Kelvin อนุมัติ merge (brand-32) · รายละเอียด `docs/milestones/M1.md` · คำถาม Q-M1-1–4 (brand-33) · M2 = แชท bisedd-backend ใส่ `program` ใน event
+- **M1 ฐานหลายโปรแกรมขึ้นจริง 7 พ.ย. 2569 (brand-30/32 ปิด):** 0010 บน D1 (Kelvin Execute 00:19, KOOL ตรวจ) → merge main `53e2649` · CI เขียว · `/api/healthz` latest `0010` missing `[]` · หน้า `/p/<รหัส>` รุ่นใหม่ขึ้นแล้ว · `POST /api/v1/events` ตอบ 503 not_configured จนกว่าจะตั้ง `PROGRAM_SECRET_<SLUG>` · โปรแกรมอื่นยัง draft ทั้งหมด (เปิดใน M3) · รายละเอียด `docs/milestones/M1.md` · Q-M1-1–4 ใช้ค่าที่เสนอ (brand-33)
+- **M2 (brand-34):** คำสั่ง RAANNY-B3 อยู่ใน bisedd CLAUDE.md (KOOL ร่าง) — Bisedd ส่ง `payment.succeeded`/`payment.refunded` ซอง 2026-12 พร้อม `program` + `referral {code, click_id, customer_ref}` · ฝั่ง Raanny: แปลง payment ของโปรแกรม percent/fixed เป็น conversion (ตอนนี้ event ชนิด IC-03 ของโปรแกรมอื่นถูกเก็บเป็น ignored) · เริ่มเมื่อ Kelvin ยืนยันรูปแบบ
 - brand-28 (Q-R4-1) สำนักงานบัญชีผูก 24 เดือน: ประเภทพาร์ทเนอร์ ใครรับรอง อัตรา (Kelvin 6 พ.ย. "ข้ามไปก่อน")
 - brand-09 ฝั่ง Bisedd: ลูกค้า 1 รายได้โปรแกรมเดียว ก่อนเปิดแนะนำเพื่อน 1 ธ.ค. (งานแชท bisedd-backend)
 - R6 เปิดทดลอง: หลังนักกฎหมาย (brand-10) + /terms /privacy ฉบับใหม่ · ก่อนนั้น `partner_signup` = staff_only
