@@ -5,7 +5,7 @@ import { getEnv } from "@/lib/server/env";
 import { requireViewer } from "@/lib/server/session";
 import { BRAND } from "@/lib/brand";
 import { bindText, ruleText } from "@/lib/program-text";
-import { TERMS_MULTI, TERMS_MULTI_VERSION } from "@/lib/terms";
+import { TERMS_MULTI } from "@/lib/terms";
 import { enrollAction } from "../actions";
 
 const STATUS: Record<string, { text: string; cls: string }> = {
@@ -46,7 +46,7 @@ export default async function ProgramsPage() {
               {!p.enrollment && (
                 <ActionForm action={enrollAction} submit="เข้าร่วมโปรแกรม" className="mt-auto flex flex-col gap-2">
                   <input type="hidden" name="program" value={p.id} />
-                  <label className="flex items-start gap-2 text-xs text-slate-700"><input type="checkbox" name="accept" className="mt-0.5" /> ฉันยอมรับกติกาของโปรแกรมนี้และข้อกำหนดหลายโปรแกรม ({TERMS_MULTI_VERSION}) ด้านล่าง</label>
+                  <label className="flex items-start gap-2 text-xs text-slate-700"><input type="checkbox" name="accept" className="mt-0.5" /> ฉันยอมรับกติกาของโปรแกรมนี้และข้อกำหนดหลายโปรแกรมด้านล่าง</label>
                 </ActionForm>
               )}
             </article>
@@ -54,7 +54,7 @@ export default async function ProgramsPage() {
         })}
       </div>
       <details className="glass p-5">
-        <summary className="cursor-pointer text-sm font-semibold">ข้อกำหนดหลายโปรแกรม (ฉบับร่าง {TERMS_MULTI_VERSION} ยังไม่ผ่านนักกฎหมาย)</summary>
+        <summary className="cursor-pointer text-sm font-semibold">ข้อกำหนดหลายโปรแกรม</summary>
         <ul className="mt-3 flex flex-col gap-2 text-sm text-slate-700">
           {TERMS_MULTI.map((t) => <li key={t.title}><b className="text-slate-900">{t.title}:</b> {t.text}</li>)}
         </ul>
