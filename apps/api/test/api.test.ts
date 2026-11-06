@@ -414,7 +414,9 @@ describe("IC-12 POST /api/v1/events (Partner API 2026-12, M1)", () => {
     const e = v2();
     expect((await send(e, await raanny(e))).status).toBe(503); // no secret set yet
     env.PROGRAM_SECRET_DINOTRAK = DINO;
-    expect(await (await send(e, await raanny(e, "wrong-secret-0123456789abcdef0123"))).json()).toEqual({ error: "invalid_signature", reason: "mismatch" });
+    const wrong = await send(e, await raanny(e, "wrong-secret-0123456789abcdef0123"));
+    expect(wrong.status).toBe(401); // the sender retries (RAANNY-B3)
+    expect(await wrong.json()).toEqual({ error: "invalid_signature", reason: "mismatch" });
     const bad = v2({ program: "nope" });
     expect(await (await send(bad, await raanny(bad))).json()).toEqual({ error: "invalid_event", field: "program" });
     const old = v2({ api_version: "2026-11-03" });

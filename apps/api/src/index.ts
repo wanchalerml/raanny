@@ -253,7 +253,9 @@ async function programEvent(request: Request, env: Env): Promise<Response> {
   const check = await verifySignature(biseddHeader ?? request.headers.get("raanny-signature"), body, secret, Date.now());
   if (check !== "ok") {
     console.warn(JSON.stringify({ webhook: "rejected", program: program.id, reason: check }));
-    return json({ error: "invalid_signature", reason: check }, 400);
+    // 401, not 400: a bad signature is usually a secret being set or rotated, so the sender retries (RAANNY-B3:
+    // Bisedd retries 401/403/408/429/5xx and stops on 400/404/409/410/422)
+    return json({ error: "invalid_signature", reason: check }, 401);
   }
   const r = await recordProgramEvent(env.DB, actor, e);
   return json({ received: true, duplicate: r.duplicate, test: r.test });
