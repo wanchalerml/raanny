@@ -4,6 +4,7 @@ import { requireViewer } from "@/lib/server/session";
 
 const NAV: { href: string; label: string }[] = [
   { href: "/app", label: "ภาพรวม" },
+  { href: "/app/programs", label: "โปรแกรม" },
   { href: "/app/links", label: "ลิงก์และ QR" },
   { href: "/app/stats", label: "สถิติ" },
   { href: "/app/customers", label: "ลูกค้า" },

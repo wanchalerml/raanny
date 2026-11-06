@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getMyPartner, myCommission, myPayouts, myVerification, payoutRules } from "@raanny/db";
+import { getMyPartner, myCommission, myPayouts, myProgramEarnings, myVerification, payoutRules } from "@raanny/db";
 import { ActionForm } from "@/components/action-form";
 import { FileUpload } from "@/components/file-upload";
 import { taxInvoiceAction } from "../actions";
@@ -19,7 +19,7 @@ export default async function EarningsPage() {
   const { actor } = await requireViewer("/app/earnings");
   const { DB } = await getEnv();
   if (!(await getMyPartner(DB, actor))) redirect("/app");
-  const [money, payouts, v, rules] = await Promise.all([myCommission(DB, actor), myPayouts(DB, actor), myVerification(DB, actor), payoutRules(DB, actor)]);
+  const [money, payouts, v, rules, byProgram] = await Promise.all([myCommission(DB, actor), myPayouts(DB, actor), myVerification(DB, actor), payoutRules(DB, actor), myProgramEarnings(DB, actor)]);
   const invoices = payouts.items.filter((p) => p.needs_tax_invoice);
   const input = "rounded-md border border-slate-300 px-2 py-1 text-sm";
   const td = "px-2 py-2";
@@ -39,6 +39,17 @@ export default async function EarningsPage() {
         <div className="rounded-lg border border-slate-200 p-4"><dt className="text-sm text-slate-500">ยอดซื้อที่รอรวม (บาท)</dt><dd className="mt-1 text-xl font-bold tabular-nums">{baht(money.pool_satang)}</dd></div>
         <div className="rounded-lg border border-slate-200 p-4"><dt className="text-sm text-slate-500">หักคืนจากการคืนเงิน (บาท)</dt><dd className="mt-1 text-xl font-bold tabular-nums">{baht(money.clawback_satang)}</dd></div>
       </dl>
+      {byProgram.length > 1 && (
+        <div className="glass p-5">
+          <h2 className="text-lg font-bold">แยกตามโปรแกรม</h2>
+          <p className="mt-1 text-xs text-slate-500">ค่าแนะนำสุทธิ (หลังหักคืน) ที่เข้าบัญชีแล้วของแต่ละโปรแกรม · โอนรวมเป็นยอดเดียว</p>
+          <ul className="mt-3 divide-y divide-white/5 text-sm">
+            {byProgram.map((p) => (
+              <li key={p.program_id} className="flex justify-between py-2"><span className="text-slate-700">{p.name}{p.conversions > 0 && <span className="ml-2 text-xs text-slate-500">{p.conversions} รายการ</span>}</span><span className="tabular-nums font-semibold">{baht(p.earned_satang)}</span></li>
+            ))}
+          </ul>
+        </div>
+      )}
       {money.balance_satang < 0 && <p className="text-sm text-slate-700">ยอดติดลบ {baht(-money.balance_satang)} บาท จากการคืนเงินหลังโอนแล้ว จะหักจากค่าคอมรอบถัดไป</p>}
       {money.pool.length > 0 && (
         <div>

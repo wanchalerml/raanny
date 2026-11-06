@@ -7,7 +7,7 @@ import { visitorHash } from "./visitor";
 export async function recordLandingView(
   db: D1Database,
   env: { RAANNY_CLICK_SALT?: string; APP_URL: string },
-  input: { partnerId: string; linkId: string | null; code: string },
+  input: { partnerId: string; linkId: string | null; code: string; programId?: string },
 ): Promise<string | null> {
   const h = await headers();
   const ua = h.get("user-agent") ?? "";

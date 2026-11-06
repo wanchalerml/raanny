@@ -29,11 +29,13 @@ export default async function AdminHome() {
       {hasRole(actor, "reviewer") && <p className="mt-4"><a href="/admin/review" className="underline">คิวตรวจยืนยันตัวตน / บัญชีธนาคาร</a></p>}
       {(hasRole(actor, "reviewer") || hasRole(actor, "payout_approver")) && <p className="mt-2"><a href="/admin/payouts" className="underline">รอบจ่ายค่าคอม</a></p>}
       {hasRole(actor, "reviewer") && <p className="mt-2"><a href="/admin/partners" className="underline">พาร์ทเนอร์ (ขอให้แก้ · ระงับ · ปรับยอด)</a></p>}
+      {hasRole(actor, "reviewer") && <p className="mt-2"><a href="/admin/conversions" className="underline">Conversion (ทุกโปรแกรม · ยืนยันด้วยมือ)</a></p>}
       {hasRole(actor, "admin") && (
         <p className="mt-2 flex flex-wrap gap-4">
           <a href="/admin/kit" className="underline">สื่อและสคริปต์</a>
           <a href="/admin/settings" className="underline">ค่าตั้งและชุดอัตรา</a>
           <a href="/admin/report" className="underline">รายงานกำไร</a>
+          <a href="/admin/programs" className="underline">โปรแกรม</a>
         </p>
       )}
       {negative.length > 0 && (

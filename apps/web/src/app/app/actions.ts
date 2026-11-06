@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   archiveLink, createLink, createPartner, dataKeysFromEnv, DbAuthError, DbInputError, deleteAllSessions, markCustomerSelf, setPrimaryCode,
-  submitBankAccount, submitKyc, submitTaxInvoice, updateProfile,
+  enrollProgram, submitBankAccount, submitKyc, submitTaxInvoice, updateProfile,
   type SocialKey, SOCIAL_KEYS,
 } from "@raanny/db";
 import { getEnv } from "@/lib/server/env";
@@ -54,7 +54,7 @@ export async function createLinkAction(_: FormState, form: FormData): Promise<Fo
   const { actor } = await requireViewer("/app/links");
   const { DB } = await getEnv();
   try {
-    await createLink(DB, actor, { slug: str(form, "slug"), platform: str(form, "platform"), label: str(form, "label") });
+    await createLink(DB, actor, { slug: str(form, "slug"), platform: str(form, "platform"), label: str(form, "label"), programId: str(form, "program") || "bisedd" });
     revalidatePath("/app/links");
     return { ok: "สร้างลิงก์แล้ว" };
   } catch (e) {
@@ -147,6 +147,19 @@ export async function taxInvoiceAction(_: FormState, form: FormData): Promise<Fo
     await submitTaxInvoice(env.DB, actor, str(form, "item"), { number: str(form, "number"), date: str(form, "date"), fileId: str(form, "file") });
     revalidatePath("/app/earnings");
     return { ok: "ส่งใบกำกับภาษีแล้ว ทีมงานจะโอนหลังตรวจ" };
+  } catch (e) {
+    return { error: message(e) };
+  }
+}
+
+// M1 (FR-R70): join a program
+export async function enrollAction(_: FormState, form: FormData): Promise<FormState> {
+  const { actor } = await requireViewer("/app/programs");
+  const { DB } = await getEnv();
+  try {
+    const status = await enrollProgram(DB, actor, str(form, "program"), form.get("accept") === "on");
+    revalidatePath("/app/programs");
+    return { ok: status === "approved" ? "เข้าร่วมแล้ว สร้างลิงก์ของโปรแกรมนี้ได้ที่หน้าลิงก์และ QR" : "บันทึกแล้ว จะเริ่มนับค่าแนะนำเมื่อยืนยันตัวตนผ่าน" };
   } catch (e) {
     return { error: message(e) };
   }

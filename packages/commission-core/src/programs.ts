@@ -116,5 +116,6 @@ export function landingUrl(template: string, v: { code: string; rclk: string | n
   let url = template.replace(/\{code\}/g, enc(v.code)).replace(/\{rclk\}/g, enc(v.rclk)).replace(/\{campaign\}/g, enc(v.campaign));
   if (!template.includes("{code}")) url += `${url.includes("?") ? "&" : "?"}ref=${enc(v.code)}`;
   if (!template.includes("{rclk}") && v.rclk) url += `&rclk=${enc(v.rclk)}`;
-  return url;
+  // a placeholder with no value (no click id for a bot, no campaign on the main page) leaves no empty parameter
+  return url.replace(/([?&])(rclk|campaign|utm_campaign)=(?=&|$)/g, "$1").replace(/&&+/g, "&").replace(/\?&/, "?").replace(/[?&]$/, "");
 }

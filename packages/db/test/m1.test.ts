@@ -128,14 +128,19 @@ describe("FR-R71 conversions into the ledger, by program", () => {
     await expect(confirmConversion(db, reviewer, { programId: "platform-build", partnerId: a.partnerId, conversionRef: "PB-1-dep", kind: "order", amountSatang: 3_900_000, package: "S", stage: "deposit" }, T0))
       .rejects.toBeInstanceOf(DbAuthError);
     await expect(confirmConversion(db, admin, { programId: "cars-tokens", partnerId: a.partnerId, conversionRef: "x", kind: "order", amountSatang: 1 }, T0)).rejects.toThrow(/API/);
+    // a partner who has not joined: refused and not stored, so the same reference can be used once they join
+    const late = await partner("late");
+    await expect(confirmConversion(db, admin, { programId: "platform-build", partnerId: late.partnerId, conversionRef: "PB-9-dep", kind: "order", amountSatang: 1, package: "S", stage: "deposit" }, T0)).rejects.toThrow(/ยังไม่ได้เข้าร่วม/);
+    await enrollProgram(db, late, "platform-build", true, T0);
+    expect(await confirmConversion(db, admin, { programId: "platform-build", partnerId: late.partnerId, conversionRef: "PB-9-dep", kind: "order", amountSatang: 1, package: "S", stage: "deposit" }, T0)).toMatchObject({ status: "credited" });
     expect(await confirmConversion(db, admin, { programId: "platform-build", partnerId: a.partnerId, conversionRef: "PB-1-dep", customerRef: "shop-1", kind: "order", amountSatang: 3_900_000, package: "S", stage: "deposit" }, T0))
       .toMatchObject({ status: "credited", commission_satang: 195_000 });
     expect(await confirmConversion(db, admin, { programId: "platform-build", partnerId: a.partnerId, conversionRef: "PB-1-del", customerRef: "shop-1", kind: "order", amountSatang: 3_900_000, package: "S", stage: "delivery" }, T0 + 14 * DAY))
       .toMatchObject({ status: "credited", commission_satang: 195_000 });
     await expect(confirmConversion(db, admin, { programId: "platform-build", partnerId: a.partnerId, conversionRef: "PB-1-del", kind: "order", amountSatang: 1, package: "S", stage: "delivery" }, T0)).rejects.toThrow(/บันทึกแล้ว/);
     expect((await ledger(a)).map((l) => [l.kind, l.amount_satang, l.program_id])).toEqual([["commission", 195_000, "platform-build"], ["commission", 195_000, "platform-build"]]);
-    expect((await listConversions(db, reviewer, { programId: "platform-build" })).map((c) => c.conversion_ref)).toEqual(["PB-1-del", "PB-1-dep"]);
-    expect(await db.prepare(`SELECT count(*) AS n FROM audit_log WHERE action = 'conversion.record'`).first()).toEqual({ n: 2 });
+    expect((await listConversions(db, reviewer, { programId: "platform-build" })).map((c) => c.conversion_ref).sort()).toEqual(["PB-1-del", "PB-1-dep", "PB-9-dep"]);
+    expect(await db.prepare(`SELECT count(*) AS n FROM audit_log WHERE action = 'conversion.record'`).first()).toEqual({ n: 3 });
   });
 
   it("a draft or paused program credits nothing; Bisedd (tiered) is never paid per conversion; partners cannot call any of it", async () => {

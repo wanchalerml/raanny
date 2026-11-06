@@ -1,4 +1,4 @@
-import { conversionCommission, CONVERSION_KINDS, parseRule, ruleProblems, type ConversionKind, type ProgramRule } from "@raanny/commission-core";
+import { conversionCommission, CONVERSION_KINDS, landingUrl, parseRule, ruleProblems, type ConversionKind, type ProgramRule } from "@raanny/commission-core";
 import type { D1Database, D1PreparedStatement } from "./d1-types";
 import { DbAuthError, DbInputError, hasRole, requirePartner, requireRole, type Actor } from "./actor";
 import { auditStatement } from "./audit";
@@ -9,6 +9,7 @@ import { bkkDate } from "./time";
 // path (IC-03 events → sales → nightly tiered close) is unchanged; other programs pay per conversion.
 
 export type ProgramStatus = "draft" | "active" | "paused";
+export type { ConversionKind } from "@raanny/commission-core";
 export type Program = {
   id: string; name: string; seller_name: string; tagline: string | null; owner_kind: "internal" | "external";
   landing_url: string; cta_label: string; source_kind: "bisedd_webhook" | "webhook" | "manual"; rule: ProgramRule;
@@ -349,6 +350,9 @@ export async function confirmConversion(
     amountSatang: input.amountSatang, occurredAt: input.occurredAt ?? now, source: "manual",
   }, now);
   if (plan.duplicate) throw new DbInputError("conversion นี้บันทึกแล้ว");
+  // a hand confirmation that would credit nobody is refused, not stored (the reference stays free for a retry)
+  if (plan.status === "not_enrolled") throw new DbInputError("พาร์ทเนอร์ยังไม่ได้เข้าร่วมโปรแกรมนี้ (หรือยังไม่ยืนยันตัวตน)");
+  if (plan.status === "program_inactive") throw new DbInputError("โปรแกรมนี้ยังไม่เปิด");
   await db.batch(plan.statements);
   return { id: plan.id, status: plan.status, commission_satang: plan.commission_satang, reason: plan.reason };
 }
@@ -399,4 +403,21 @@ export async function myProgramEarnings(db: D1Database, actor: Actor): Promise<{
     .bind(partnerId)
     .all<{ program_id: string; name: string; earned_satang: number; conversions: number }>();
   return results;
+}
+
+/** Public, for /p/<code>: the active programs this partner may share (joined, not rejected/suspended), Bisedd first. */
+export async function partnerPublicPrograms(db: D1Database, partnerId: string): Promise<Program[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT ${PROGRAM_COLS.split(",").map((c) => `g.${c.trim()}`).join(", ")} FROM programs g JOIN program_enrollments e ON e.program_id = g.id
+       WHERE e.partner_id = ? AND g.status = 'active' AND e.status IN ('pending', 'approved') ORDER BY g.sort_order, g.id`,
+    )
+    .bind(partnerId)
+    .all<ProgramRow>();
+  return results.map(toProgram);
+}
+
+/** The program's landing address for a visitor of this partner (commission-core fills and encodes the template). */
+export function landingUrlFor(program: Pick<Program, "landing_url">, v: { code: string; rclk: string | null; campaign: string | null }): string {
+  return landingUrl(program.landing_url, v);
 }

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import {
   addAdjustment, addReservedCode, addTierSchedule, approveBatch, markItemPaid, releaseHeldRun, requestFix, restorePartner, reviewSubmission,
   saveScript, setKitStatus, setScriptStatus, setSetting, suspendPartner, voidItem, type SettingKey,
+  confirmConversion, reverseConversion, setProgramRule, setProgramStatus, type ConversionKind, type ProgramStatus,
 } from "@raanny/db";
 import { getEnv } from "@/lib/server/env";
 import { requireViewer } from "@/lib/server/session";
@@ -165,4 +166,38 @@ export async function tierAction(_: FormState, f: FormData): Promise<FormState> 
       note: v(f, "note") || undefined,
     });
   }, "เพิ่มชุดอัตราแล้ว");
+}
+
+// M1 (FR-R70/R71): programs — open/pause and change the rule set (admin)
+export async function programStatusAction(_: FormState, f: FormData): Promise<FormState> {
+  return staffDo("/admin/programs", (a, db) => setProgramStatus(db, a, v(f, "program"), v(f, "status") as ProgramStatus), "บันทึกสถานะแล้ว");
+}
+
+export async function programRuleAction(_: FormState, f: FormData): Promise<FormState> {
+  return staffDo("/admin/programs", async (a, db) => {
+    let rule: unknown;
+    try {
+      rule = JSON.parse(v(f, "rule"));
+    } catch {
+      throw new Error("กติกาต้องเป็น JSON");
+    }
+    await setProgramRule(db, a, v(f, "program"), rule);
+  }, "บันทึกกติกาแล้ว มีผลกับ conversion ต่อจากนี้");
+}
+
+// M1 (FR-R74): confirm a conversion by hand (manual programs) and reverse one
+export async function confirmConversionAction(_: FormState, f: FormData): Promise<FormState> {
+  return staffDo("/admin/conversions", async (a, db) => {
+    const baht = Number(v(f, "amount") || "0");
+    if (!Number.isFinite(baht) || baht < 0) throw new Error("ยอดไม่ถูกต้อง");
+    const r = await confirmConversion(db, a, {
+      programId: v(f, "program"), partnerId: v(f, "partner"), conversionRef: v(f, "ref").trim(), customerRef: v(f, "customer").trim() || null,
+      kind: v(f, "kind") as ConversionKind, amountSatang: Math.round(baht * 100), package: v(f, "package").trim() || null, stage: v(f, "stage").trim() || null,
+    });
+    if (r.status !== "credited") throw new Error(`บันทึกแล้วแต่ไม่มีค่าแนะนำ: ${r.status}${r.reason ? ` (${r.reason})` : ""}`);
+  }, "ยืนยันแล้ว ค่าแนะนำเข้าบัญชีพาร์ทเนอร์");
+}
+
+export async function reverseConversionAction(_: FormState, f: FormData): Promise<FormState> {
+  return staffDo("/admin/conversions", async (a, db) => { await reverseConversion(db, a, v(f, "program"), v(f, "ref"), v(f, "reason")); }, "ยกเลิกแล้ว หักคืนค่าแนะนำ (ถ้ามี)");
 }

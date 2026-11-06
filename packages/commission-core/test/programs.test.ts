@@ -56,5 +56,7 @@ describe("FR-R72 program landing address", () => {
     expect(landingUrl("https://rrevx.com/owner?ref={code}&rclk={rclk}", { code: "KRUA", rclk: "c_1", campaign: null })).toBe("https://rrevx.com/owner?ref=KRUA&rclk=c_1");
     expect(landingUrl("https://x.test/a?c={campaign}", { code: "KRUA", rclk: "c 1", campaign: "ep 3" })).toBe("https://x.test/a?c=ep%203&ref=KRUA&rclk=c%201");
     expect(landingUrl("https://x.test/", { code: "KRUA", rclk: null, campaign: null })).toBe("https://x.test/?ref=KRUA");
+    expect(landingUrl("https://rrevx.com/owner?ref={code}&rclk={rclk}", { code: "KRUA", rclk: null, campaign: null })).toBe("https://rrevx.com/owner?ref=KRUA");
+    expect(landingUrl("https://x.test/a?rclk={rclk}&ref={code}&utm_campaign={campaign}", { code: "K1", rclk: null, campaign: null })).toBe("https://x.test/a?ref=K1");
   });
 });
