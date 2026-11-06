@@ -1,4 +1,4 @@
-import { conversionCommission, CONVERSION_KINDS, landingUrl, parseRule, ruleProblems, type ConversionKind, type ProgramRule } from "@raanny/commission-core";
+import { conversionCommission, CONVERSION_KINDS, landingUrl, parseRule, refundClawback, ruleProblems, type ConversionKind, type ProgramRule } from "@raanny/commission-core";
 import type { D1Database, D1PreparedStatement } from "./d1-types";
 import { DbAuthError, DbInputError, hasRole, requirePartner, requireRole, type Actor } from "./actor";
 import { auditStatement } from "./audit";
@@ -420,4 +420,50 @@ export async function partnerPublicPrograms(db: D1Database, partnerId: string): 
 /** The program's landing address for a visitor of this partner (commission-core fills and encodes the template). */
 export function landingUrlFor(program: Pick<Program, "landing_url">, v: { code: string; rclk: string | null; campaign: string | null }): string {
   return landingUrl(program.landing_url, v);
+}
+
+/**
+ * M2 (FR-R78): a refund of a program payment (IC-12 payment.refunded). Claws back in proportion to the amount refunded;
+ * partial refunds add up. Unknown payment = not found (the inbox waits); the same refund_ref twice = duplicate.
+ */
+export async function planConversionRefund(
+  db: D1Database, actor: Actor,
+  r: { programId: string; refundRef: string; paymentRef: string; amountSatang: number; refundedAt: number; eventId: string | null },
+  now: number = Date.now(),
+): Promise<{ found: boolean; duplicate: boolean; clawback_satang: number; statements: D1PreparedStatement[] }> {
+  if (actor.kind !== "system" && !hasRole(actor, "admin")) throw new DbAuthError("requires a system job or an admin");
+  if (!REF_RE.test(r.refundRef) || !REF_RE.test(r.paymentRef)) throw new DbInputError("refund_ref / payment_ref");
+  if (!Number.isSafeInteger(r.amountSatang) || r.amountSatang < 0) throw new DbInputError("amount_satang");
+  const seen = await db.prepare(`SELECT clawback_satang FROM conversion_refunds WHERE program_id = ? AND refund_ref = ?`).bind(r.programId, r.refundRef)
+    .first<{ clawback_satang: number }>();
+  if (seen) return { found: true, duplicate: true, clawback_satang: seen.clawback_satang, statements: [] };
+  const cv = await db
+    .prepare(
+      `SELECT id, partner_id, status, amount_satang, commission_satang, refunded_satang,
+              (SELECT coalesce(sum(clawback_satang), 0) FROM conversion_refunds WHERE conversion_id = conversions.id) AS clawed
+       FROM conversions WHERE program_id = ? AND conversion_ref = ?`,
+    )
+    .bind(r.programId, r.paymentRef)
+    .first<{ id: string; partner_id: string | null; status: ConversionStatus; amount_satang: number; commission_satang: number; refunded_satang: number; clawed: number }>();
+  if (!cv) return { found: false, duplicate: false, clawback_satang: 0, statements: [] };
+  const back = cv.status === "credited" && cv.partner_id
+    ? refundClawback({ commissionSatang: cv.commission_satang, amountSatang: cv.amount_satang, refundedBeforeSatang: cv.refunded_satang, clawedBeforeSatang: cv.clawed, refundSatang: r.amountSatang })
+    : 0;
+  const statements: D1PreparedStatement[] = [
+    db.prepare(`INSERT INTO conversion_refunds (program_id, refund_ref, conversion_id, amount_satang, clawback_satang, refunded_at, event_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(r.programId, r.refundRef, cv.id, r.amountSatang, back, r.refundedAt, r.eventId, now),
+    db.prepare(`UPDATE conversions SET refunded_satang = refunded_satang + ?, updated_at = ? WHERE id = ?`).bind(r.amountSatang, now, cv.id),
+  ];
+  if (back > 0) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO ledger_entries (id, partner_id, kind, amount_satang, entry_date, ref_table, ref_id, note, created_by, created_at, program_id)
+           VALUES (?, ?, 'clawback', ?, ?, 'conversion_refunds', ?, ?, NULL, ?, ?) ON CONFLICT (kind, ref_table, ref_id) DO NOTHING`,
+        )
+        .bind(newId("le"), cv.partner_id, -back, bkkDate(r.refundedAt), `${r.programId}:${r.refundRef}`, `refund ${r.refundRef} of ${r.paymentRef}`.slice(0, 300), now, r.programId),
+    );
+  }
+  statements.push(auditStatement(db, actor, "conversion.refund", { table: "conversions", id: cv.id }, { refund_ref: r.refundRef, amount_satang: r.amountSatang, clawback_satang: back }, now));
+  return { found: true, duplicate: false, clawback_satang: back, statements };
 }

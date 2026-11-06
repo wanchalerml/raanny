@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conversionCommission, landingUrl, parseRule, ruleProblems, type ConversionInput } from "../src";
+import { conversionCommission, landingUrl, parseRule, refundClawback, ruleProblems, type ConversionInput } from "../src";
 
 // M1 (brand-30, FR-R70–R73): rule sets per program. Rates are the plan's Q3 defaults (Kelvin approved 6 Nov 2569).
 const base: ConversionInput = { kind: "order", amountSatang: 0, firstForCustomer: true, earnedThisMonthSatang: 0 };
@@ -58,5 +58,21 @@ describe("FR-R72 program landing address", () => {
     expect(landingUrl("https://x.test/", { code: "KRUA", rclk: null, campaign: null })).toBe("https://x.test/?ref=KRUA");
     expect(landingUrl("https://rrevx.com/owner?ref={code}&rclk={rclk}", { code: "KRUA", rclk: null, campaign: null })).toBe("https://rrevx.com/owner?ref=KRUA");
     expect(landingUrl("https://x.test/a?rclk={rclk}&ref={code}&utm_campaign={campaign}", { code: "K1", rclk: null, campaign: null })).toBe("https://x.test/a?ref=K1");
+  });
+});
+
+describe("FR-R78 refunds of program payments claw back in proportion", () => {
+  it("partial refunds add up to the clawback of the whole, never above the commission", () => {
+    // ฿326.17 paid, 20 % = ฿65.23 commission; refund ฿100 then ฿226.17
+    const c = { commissionSatang: 6_523, amountSatang: 32_617 };
+    const first = refundClawback({ ...c, refundedBeforeSatang: 0, clawedBeforeSatang: 0, refundSatang: 10_000 });
+    expect(first).toBe(1_999); // 6523 × 10000 / 32617 = 1999.9 → 1999
+    const second = refundClawback({ ...c, refundedBeforeSatang: 10_000, clawedBeforeSatang: first, refundSatang: 22_617 });
+    expect(first + second).toBe(6_523);
+    // a refund beyond the amount takes nothing more
+    expect(refundClawback({ ...c, refundedBeforeSatang: 32_617, clawedBeforeSatang: 6_523, refundSatang: 500 })).toBe(0);
+    expect(refundClawback({ commissionSatang: 0, amountSatang: 1_000, refundedBeforeSatang: 0, clawedBeforeSatang: 0, refundSatang: 1_000 })).toBe(0);
+    expect(refundClawback({ commissionSatang: 2_000, amountSatang: 0, refundedBeforeSatang: 0, clawedBeforeSatang: 0, refundSatang: 0 })).toBe(2_000);
+    expect(() => refundClawback({ ...c, refundedBeforeSatang: -1, clawedBeforeSatang: 0, refundSatang: 1 })).toThrow();
   });
 });

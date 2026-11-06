@@ -119,3 +119,17 @@ export function landingUrl(template: string, v: { code: string; rclk: string | n
   // a placeholder with no value (no click id for a bot, no campaign on the main page) leaves no empty parameter
   return url.replace(/([?&])(rclk|campaign|utm_campaign)=(?=&|$)/g, "$1").replace(/&&+/g, "&").replace(/\?&/, "?").replace(/[?&]$/, "");
 }
+
+/**
+ * M2 (FR-R78): the clawback of one refund of a paid conversion, in proportion to the amount refunded.
+ * The total clawed back after all refunds is floor(commission × refunded ÷ amount) and never more than the commission,
+ * so several partial refunds add up to the same total as one refund of their sum.
+ */
+export function refundClawback(c: { commissionSatang: number; amountSatang: number; refundedBeforeSatang: number; clawedBeforeSatang: number; refundSatang: number }): number {
+  for (const v of Object.values(c)) if (!Number.isSafeInteger(v) || v < 0) throw new Error("refundClawback: satang >= 0 only");
+  if (c.commissionSatang === 0) return 0;
+  if (c.amountSatang === 0) return Math.max(0, c.commissionSatang - c.clawedBeforeSatang); // a refund of a zero-amount conversion takes it all back
+  const refunded = Math.min(c.amountSatang, c.refundedBeforeSatang + c.refundSatang);
+  const total = Number((BigInt(c.commissionSatang) * BigInt(refunded)) / BigInt(c.amountSatang));
+  return Math.max(0, Math.min(c.commissionSatang, total) - c.clawedBeforeSatang);
+}

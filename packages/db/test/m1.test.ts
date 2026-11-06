@@ -161,7 +161,7 @@ describe("IC-12 Partner API 2026-12 through the inbox", () => {
     ({ id, type, program, created_at: new Date(T0).toISOString().slice(0, 19) + "Z", api_version: "2026-12", livemode, data });
   const at = new Date(T0 + 7 * 3_600_000).toISOString().slice(0, 19) + "+07:00";
 
-  it("test events are kept apart; live conversions are credited once; IC-03 types of other programs wait for M2", async () => {
+  it("test events are kept apart; live conversions are credited once; a malformed payment of another program fails", async () => {
     await setProgramStatus(db, admin, "cars-tokens", "active", T0);
     const a = await partner("a");
     await enrollProgram(db, a, "cars-tokens", true, T0);
@@ -175,11 +175,12 @@ describe("IC-12 Partner API 2026-12 through the inbox", () => {
     // the same conversion under a new event id is not paid twice
     await recordProgramEvent(db, cron, env("cars-tokens", "conversion", data, "e2"), T0);
     await recordProgramEvent(db, bisedd, env("cars-tokens", "payment.succeeded", { payment_ref: "py_x" }, "e3"), T0);
-    expect(await processInboundEvents(db, cron, { now: T0 })).toEqual({ processed: 3, done: 1, ignored: 2, waiting: 0, failed: 0 });
+    expect(await processInboundEvents(db, cron, { now: T0 })).toEqual({ processed: 3, done: 1, ignored: 1, waiting: 0, failed: 1 });
     expect(await db.prepare(`SELECT event_id, status, result FROM inbound_events ORDER BY event_id`).all().then((r) => r.results)).toEqual([
       { event_id: "cars-tokens:e1", status: "done", result: "credited 18504" },
       { event_id: "cars-tokens:e2", status: "ignored", result: expect.stringMatching(/^duplicate conversion/) },
-      { event_id: "cars-tokens:e3", status: "ignored", result: "payment.succeeded for program cars-tokens is handled from M2" },
+      // M2: a payment of another program is used — this one has no paid_at/amount, so it fails (Bisedd sees no retry)
+      { event_id: "cars-tokens:e3", status: "failed", result: "invalid payment.succeeded data" },
     ]);
     expect(await db.prepare(`SELECT count(*) AS n FROM test_events`).first()).toEqual({ n: 1 });
     // reversed before the conversion arrives waits; after it, claws back

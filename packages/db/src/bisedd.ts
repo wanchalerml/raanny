@@ -5,7 +5,7 @@ import { auditStatement } from "./audit";
 import { resolveCode } from "./codes";
 import { newId } from "./ids";
 import { recordWhtIssued } from "./payouts";
-import { planConversion, planConversionReversal } from "./programs";
+import { getProgram, planConversion, planConversionRefund, planConversionReversal } from "./programs";
 import { getSetting } from "./settings";
 import { bkkDate } from "./time";
 
@@ -173,6 +173,39 @@ async function applyConversionEvent(db: D1Database, actor: Actor, row: InboundRo
   return { kind: "done", result: `${plan.status} ${plan.commission_satang}${plan.reason ? ` (${plan.reason})` : ""}`, statements: plan.statements };
 }
 
+/**
+ * M2 (FR-R78, RAANNY-B3 approved by Kelvin 7 Nov 2569): payment.succeeded of another program = a conversion
+ * (kind order, conversion_ref = payment_ref, amount before VAT, partner from the bound customer > code > click_id);
+ * payment.refunded = a clawback in proportion. A manual program (cars-rental) only keeps the event for reference;
+ * referral.attributed is noted (the payment carries code/click_id itself). Other types are kept, not used.
+ */
+async function applyProgramPaymentEvent(db: D1Database, actor: Actor, row: InboundRow, d: Record<string, unknown>, now: number): Promise<Outcome> {
+  const program = await getProgram(db, row.program_id);
+  if (!program) return { kind: "failed", result: `unknown program ${row.program_id}` };
+  if (row.type === "referral.attributed") return { kind: "ignored", result: "attribution noted (the payment carries code/click_id)" };
+  if (row.type !== "payment.succeeded" && row.type !== "payment.refunded") return { kind: "ignored", result: `${row.type} is not used for program ${program.id}` };
+  if (program.source_kind === "manual") return { kind: "ignored", result: `kept for reference: ${program.id} is confirmed by hand at /admin/conversions` };
+  if (program.rule.type === "tiered") return { kind: "ignored", result: `${program.id} is a tiered program (nightly close), not per payment` };
+  if (row.type === "payment.succeeded") {
+    const paidAt = parseTime(d.paid_at);
+    const amount = isSatang(d.amount_satang) ? d.amount_satang : isSatang(d.amount_ex_vat_satang) ? d.amount_ex_vat_satang : null;
+    if (!isRef(d.payment_ref, "py") || paidAt === null || amount === null) return { kind: "failed", result: "invalid payment.succeeded data" };
+    const plan = await planConversion(db, actor, {
+      programId: program.id, conversionRef: d.payment_ref, eventId: row.event_id, kind: "order", amountSatang: amount, occurredAt: paidAt, source: "webhook",
+      code: optStr(d.code, 32), clickId: optStr(d.click_id, 40), customerRef: isRef(d.customer_ref, "cus") ? d.customer_ref : null,
+    }, now);
+    if (plan.duplicate) return { kind: "ignored", result: `duplicate payment ${d.payment_ref}` };
+    return { kind: "done", result: `${plan.status} ${plan.commission_satang}${plan.reason ? ` (${plan.reason})` : ""}`, statements: plan.statements };
+  }
+  const refundedAt = parseTime(d.refunded_at);
+  const amount = isSatang(d.amount_satang) ? d.amount_satang : isSatang(d.amount_ex_vat_satang) ? d.amount_ex_vat_satang : null;
+  if (!isRef(d.refund_ref, "rf") || !isRef(d.payment_ref, "py") || refundedAt === null || amount === null) return { kind: "failed", result: "invalid payment.refunded data" };
+  const plan = await planConversionRefund(db, actor, { programId: program.id, refundRef: d.refund_ref, paymentRef: d.payment_ref, amountSatang: amount, refundedAt, eventId: row.event_id }, now);
+  if (!plan.found) return { kind: "wait", result: "payment not received yet" };
+  if (plan.duplicate) return { kind: "ignored", result: `duplicate refund ${d.refund_ref}` };
+  return { kind: "done", result: `refund, clawback ${plan.clawback_satang}`, statements: plan.statements };
+}
+
 async function applyConversionReversed(db: D1Database, actor: Actor, row: InboundRow, d: Record<string, unknown>, now: number): Promise<Outcome> {
   const ref = typeof d.conversion_ref === "string" ? d.conversion_ref : "";
   const plan = await planConversionReversal(db, actor, row.program_id, ref, optStr(d.reason, 200) ?? "reversed by seller", now);
@@ -260,8 +293,8 @@ function applyEvent(db: D1Database, actor: Actor, row: InboundRow, now: number):
   const data = JSON.parse(row.data) as Record<string, unknown>;
   if (row.type === "conversion") return applyConversionEvent(db, actor, row, data, now);
   if (row.type === "conversion.reversed") return applyConversionReversed(db, actor, row, data, now);
-  // M1: Bisedd's payment events for other programs arrive in M2 (handover section 8); until then they are kept, not used
-  if (row.program_id !== "bisedd") return Promise.resolve({ kind: "ignored", result: `${row.type} for program ${row.program_id} is handled from M2` });
+  // M2 (RAANNY-B3): Bisedd's payment events of other programs become conversions of that program
+  if (row.program_id !== "bisedd") return applyProgramPaymentEvent(db, actor, row, data, now);
   switch (row.type) {
     case "referral.attributed":
       return applyAttributed(db, actor, row, data, now);
