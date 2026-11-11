@@ -378,10 +378,6 @@ textarea {
     input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]) {
       min-height: 44px;
     }
-    button,
-    [role="button"] {
-      min-width: 44px;
-    }
     input[type="file"] {
       min-height: 44px;
       padding-block: 0.25rem;
@@ -398,7 +394,11 @@ textarea {
        Links styled as buttons or cards have their own py-/p- utility, which wins (utilities layer). */
     a {
       padding-block: 15px;
-      min-width: 44px;
+    }
+    /* no min-width on links/buttons: in a flex row it replaces min-width:auto and lets the item shrink until its text
+       overlaps (rrevx ux-all รอบ 3 · the menu pills here on 11 Nov). Narrow ones get padding instead. */
+    .nav-pill {
+      flex-shrink: 0;
     }
     summary {
       padding-block: 0.6rem;
