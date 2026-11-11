@@ -32,7 +32,7 @@ export default async function ReportPage({ searchParams }: PageProps<"/admin/rep
       <form method="get" className="mt-3 flex flex-wrap items-end gap-2 text-sm">
         <label className="flex flex-col gap-1">ตั้งแต่<input type="date" name="from" defaultValue={from} className="rounded-md border border-slate-300 px-2 py-1" /></label>
         <label className="flex flex-col gap-1">ถึง<input type="date" name="to" defaultValue={to} className="rounded-md border border-slate-300 px-2 py-1" /></label>
-        <button className="rounded-lg bg-brand-600 px-3 py-1.5 font-semibold text-white">ดู</button>
+        <button className="rounded-lg bg-brand-600 px-3 py-1.5 font-semibold text-white pointer-coarse:px-5">ดู</button>
       </form>
       <p className="mt-3 text-sm text-slate-700">ยอดซื้อ (ก่อน VAT หลังคืนเงิน, ไม่รวมโหมดทดสอบ) {baht(total.sales)} · ซื้อส่วนตัว {baht(total.self)} · ค่าคอมสุทธิ {baht(total.commission)} ({pct(total.commission, total.sales)})</p>
       <div className="mt-4 scroll-x overflow-x-auto">

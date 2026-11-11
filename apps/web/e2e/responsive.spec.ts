@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 // #ux-all (KOOL 11 พ.ย. 2569, rrevx docs/cowork/ux-all-platforms.md): the central criteria 1–3 on every page at every
 // size. 1 = no sideways scroll of the whole page · 2 = every tap target ≥ 44 × 44 px on a touch screen ·
-// 3 = every field ≥ 16 px (iOS does not zoom). Tables and the menu bar may scroll inside themselves (with a glow).
+// 3 = every field ≥ 16 px (iOS does not zoom) · 4 (part) = no button/link squeezed narrower than its own text
+// (a min-width in a flex row did that to the menu on 11 Nov). Tables and the menu bar may scroll inside themselves.
 
 const PARTNER = "ui-preview-session-token-0123456789abcdef";
 const STAFF = "ui-staff-session-token-0123456789abcdef00";
@@ -27,7 +28,7 @@ const SIZES: { name: string; width: number; height: number; touch: boolean }[] =
   { name: "desktop-1920", width: 1920, height: 1080, touch: false },
 ];
 
-type Report = { scrollWidth: number; width: number; small: string[]; smallFields: string[] };
+type Report = { scrollWidth: number; width: number; small: string[]; smallFields: string[]; squeezed: string[] };
 
 /** Runs in the page: what breaks criteria 1–3. */
 function measure(minTap: number): Report {
@@ -54,7 +55,11 @@ function measure(minTap: number): Report {
     : [];
   const fields = [...document.querySelectorAll("select, textarea, input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file])")].filter(visible);
   const smallFields = fields.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map(name);
-  return { scrollWidth: document.documentElement.scrollWidth, width: document.documentElement.clientWidth, small, smallFields };
+  // a block/flex box (not an inline link) whose own text is wider than it: the text spills over its neighbours
+  const squeezed = [...document.querySelectorAll("a, button, summary, label")].filter(visible)
+    .filter((e) => getComputedStyle(e).display !== "inline" && e.scrollWidth > e.clientWidth + 1)
+    .map((e) => `${name(e)} ${e.clientWidth} < ${e.scrollWidth}`);
+  return { scrollWidth: document.documentElement.scrollWidth, width: document.documentElement.clientWidth, small, smallFields, squeezed };
 }
 
 async function open(page: Page, path: string) {
@@ -76,6 +81,7 @@ for (const size of SIZES) {
         expect.soft(r.scrollWidth, `criterion 1: no sideways scroll (${r.scrollWidth} > ${r.width})`).toBeLessThanOrEqual(r.width + 1);
         expect.soft(r.small, "criterion 2: tap targets ≥ 44 px on touch").toEqual([]);
         expect.soft(r.smallFields, "criterion 3: fields ≥ 16 px").toEqual([]);
+        expect.soft(r.squeezed, "criterion 4: no button/link narrower than its text").toEqual([]);
       });
     }
   });

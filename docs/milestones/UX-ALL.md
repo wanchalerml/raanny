@@ -29,6 +29,11 @@ Bundle Workers จริง (`build:cf` + `wrangler dev`) + D1 ในเคร�
 
 พ่วงในงานนี้: test `R3 nightly close in the cron` ใน `apps/api` ล้มบน main ตั้งแต่ 11 พ.ย. 00:10 น. (นาฬิกาจริงผ่านเวลาที่ test สมมติ) → ตั้งเวลาปลอมก่อนส่ง event (แก้ test อย่างเดียว)
 
+## แก้ตามหลัง (11 พ.ย. ดึก, branch `ux-fix-shrink`)
+- บั๊กของรอบแรก: `min-width: 44px` ที่ใส่ให้ลิงก์/ปุ่มบนจอสัมผัส แทนที่ `min-width: auto` ของ flex item → เมนูพาร์ทเนอร์ (แถบเลื่อน) ถูกบีบเหลือ 44 px ข้อความทับกันที่ 360–1024 px (KOOL เตือนใน rrevx ux-all รอบ 3)
+- แก้: เอา min-width ออก · `.nav-pill` ไม่หด (`flex-shrink: 0`) · ปุ่ม "ดู" (/app/stats, /admin/report) และลิงก์ "แชร์ X" ใช้ padding บนจอสัมผัสแทน
+- e2e เพิ่มข้อ 4: ปุ่ม/ลิงก์ที่ไม่ใช่ inline ต้องไม่แคบกว่าข้อความของตัวเอง (`scrollWidth > clientWidth`) · 161 test ผ่าน
+
 ## ยังไม่ได้ตรวจ
 - เครื่องจริง (iPhone Safari / Android Chrome) — ตรวจด้วย Chromium จำลองจอสัมผัสเท่านั้น
 - หน้าในสถานะที่ข้อมูลตัวอย่างไม่มี: คิวตรวจที่มีเอกสาร (`/admin/review`), รอบจ่ายที่มีรายการ (`/admin/payouts`), ตารางการโอน + 50 ทวิ (`/app/earnings`), ยืนยันตัวตนสถานะรอตรวจ/ผ่าน/นิติบุคคล, `/app` ของผู้ที่ยังไม่เป็นพาร์ทเนอร์

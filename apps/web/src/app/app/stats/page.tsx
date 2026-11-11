@@ -42,7 +42,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/app/stats"
         <label className="flex flex-col gap-1 text-sm">ตั้งแต่<input type="date" name="from" defaultValue={from} className="rounded-md border border-slate-300 px-2 py-1" /></label>
         <label className="flex flex-col gap-1 text-sm">ถึง<input type="date" name="to" defaultValue={to} className="rounded-md border border-slate-300 px-2 py-1" /></label>
         <input type="hidden" name="view" value={view} />
-        <button className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">ดู</button>
+        <button className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 pointer-coarse:px-5">ดู</button>
         <a href={`/app/stats/export?${new URLSearchParams({ from, to })}`} className="text-sm underline">ส่งออก CSV</a>
       </form>
       <div className="grid gap-4 lg:grid-cols-3">

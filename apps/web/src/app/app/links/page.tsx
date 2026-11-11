@@ -91,7 +91,7 @@ export default async function LinksPage() {
               <p className="flex gap-3 text-sm">
                 <a href={l.share.line} target="_blank" rel="noopener noreferrer" className="underline">แชร์ LINE</a>
                 <a href={l.share.facebook} target="_blank" rel="noopener noreferrer" className="underline">แชร์ Facebook</a>
-                <a href={l.share.x} target="_blank" rel="noopener noreferrer" className="underline">แชร์ X</a>
+                <a href={l.share.x} target="_blank" rel="noopener noreferrer" className="underline pointer-coarse:px-1">แชร์ X</a>
               </p>
               {l.id && (
                 <form action={archiveLinkAction}>
