@@ -334,6 +334,11 @@ tbody tr:hover {
     min-width: 0;
     max-width: 100%;
   }
+  /* a file field keeps its own width (the "no file chosen" text, longer in Thai) and would push the page wider */
+  input[type="file"] {
+    width: 100%;
+    overflow: hidden;
+  }
 }
 
 /* criterion 3: 16 px or more in every field so iOS does not zoom in. Unlayered, so it wins over text-sm / text-xs. */
