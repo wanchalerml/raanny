@@ -339,14 +339,24 @@ describe("ops: /api/healthz reports which migrations really ran", () => {
 
 describe("ops: the cron keeps going when one step fails", () => {
   it("still processes the inbox and closes when the pay-run tables are missing", async () => {
+    // the cron runs at max(real clock, scheduled time): pin the clock to 07:30 Bangkok so the 06:00 pay-run step runs
+    // (with the real clock it stopped failing once the real date passed 12 Nov 2569 00:00 Bangkok)
+    const at = Date.parse("2026-11-11T00:30:00Z");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(at - 300_000);
     await db.prepare(`DROP TABLE payout_items`).run();
     await db.prepare(`DROP TABLE payout_batches`).run();
     const e = event("referral.attributed", { customer_ref: CUS, code: "KRUA", via: "code", click_id: null, signed_up_at: iso(now()) });
     expect((await post(e)).status).toBe(200);
     const errors: string[] = [];
     const spy = vi.spyOn(console, "error").mockImplementation((m: string) => { errors.push(m); });
-    await cron("*/5 * * * *", Date.parse("2026-11-11T00:30:00Z"));
-    spy.mockRestore();
+    vi.setSystemTime(at);
+    try {
+      await cron("*/5 * * * *", at);
+    } finally {
+      spy.mockRestore();
+      vi.useRealTimers();
+    }
     expect(await db.prepare(`SELECT status FROM inbound_events`).first()).toEqual({ status: "done" });
     expect(JSON.parse(errors[0]).errors.payouts).toMatch(/payout_batches/);
     const h = (await (await worker.fetch(new Request("https://raanny.bisedd.com/api/healthz"), env)).json()) as { jobs: unknown; schema: { latest: string } };
