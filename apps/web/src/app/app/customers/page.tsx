@@ -22,7 +22,7 @@ export default async function CustomersPage() {
       {customers.length === 0 ? (
         <p className="rounded-lg bg-slate-50 p-4 text-slate-600">ยังไม่มีลูกค้า เมื่อมีคนสมัคร Bisedd ด้วยลิงก์หรือรหัสของคุณ จะขึ้นที่นี่</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="scroll-x overflow-x-auto">
           <table className="w-full min-w-[600px] text-sm">
             <thead className="border-b border-slate-300 text-left text-slate-600">
               <tr>

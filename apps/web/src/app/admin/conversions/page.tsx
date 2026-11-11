@@ -32,7 +32,7 @@ export default async function AdminConversionsPage() {
         <section className="glass mt-6 p-4">
           <h2 className="font-semibold">ยืนยัน conversion ด้วยมือ</h2>
           {manual.length === 0 ? <p className="mt-2 text-sm text-slate-500">ยังไม่มีโปรแกรมแบบยืนยันด้วยมือที่เปิดอยู่ (เปิดที่ <Link href="/admin/programs" className="underline">โปรแกรม</Link>)</p> : (
-            <ActionForm action={confirmConversionAction} submit="ยืนยันและบันทึกค่าแนะนำ" className="mt-3 grid gap-2 sm:grid-cols-4">
+            <ActionForm action={confirmConversionAction} submit="ยืนยันและบันทึกค่าแนะนำ" sticky className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-4">
               <label className="flex flex-col gap-1 text-xs">โปรแกรม<select name="program" className={input}>{manual.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
               <label className="flex flex-col gap-1 text-xs">พาร์ทเนอร์<select name="partner" className={input}>{partners.map((p) => <option key={p.id} value={p.id}>{p.display_name} ({p.primary_code})</option>)}</select></label>
               <label className="flex flex-col gap-1 text-xs">ชนิด<select name="kind" className={input} defaultValue="order"><option value="order">คำสั่งซื้อ</option><option value="signup">สมัคร</option><option value="lead">ผู้สนใจ</option></select></label>
@@ -45,7 +45,7 @@ export default async function AdminConversionsPage() {
           )}
         </section>
       )}
-      <div className="glass mt-6 overflow-x-auto p-2">
+      <div className="glass mt-6 scroll-x overflow-x-auto p-2">
         <table className="w-full min-w-[760px] text-sm">
           <thead className="text-left text-slate-600"><tr><th className={td}>วัน</th><th className={td}>โปรแกรม</th><th className={td}>อ้างอิง</th><th className={td}>พาร์ทเนอร์</th><th className={`${td} text-right`}>ยอด</th><th className={`${td} text-right`}>ค่าแนะนำ</th><th className={td}>สถานะ</th><th className={td}></th></tr></thead>
           <tbody>
@@ -61,7 +61,7 @@ export default async function AdminConversionsPage() {
                 <td className={td}>{STATUS[c.status] ?? c.status}{c.reason && <span className="block text-xs text-slate-500">{c.reason}</span>}</td>
                 <td className={td}>
                   {isAdmin && c.status !== "reversed" && (
-                    <details><summary className="cursor-pointer text-xs underline">ยกเลิก</summary>
+                    <details className="min-w-40"><summary className="cursor-pointer text-xs underline">ยกเลิก</summary>
                       <ActionForm action={reverseConversionAction} submit="ยืนยันยกเลิก" className="mt-1 flex flex-col gap-1">
                         <input type="hidden" name="program" value={c.program_id} /><input type="hidden" name="ref" value={c.conversion_ref} />
                         <input name="reason" required minLength={3} maxLength={200} placeholder="เหตุผล" className={input} />

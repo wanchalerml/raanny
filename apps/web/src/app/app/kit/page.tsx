@@ -16,7 +16,7 @@ export default async function KitPage({ searchParams }: PageProps<"/app/kit">) {
   const length = typeof sp.length === "string" && (LENGTHS as readonly string[]).includes(sp.length) ? sp.length : undefined;
   const [files, scripts] = await Promise.all([listKit(DB, actor), listScripts(DB, actor, { audience, length })]);
   const q = (a?: string, l?: string) => `/app/kit?${new URLSearchParams({ ...(a ? { audience: a } : {}), ...(l ? { length: l } : {}) })}`;
-  const chip = (on: boolean) => `rounded-full border px-3 py-1 text-sm ${on ? "border-brand-600 bg-brand-50 font-semibold" : "border-slate-300"}`;
+  const chip = (on: boolean) => `inline-flex items-center rounded-full border px-3 py-1 text-sm pointer-coarse:min-h-11 ${on ? "border-brand-600 bg-brand-50 font-semibold" : "border-slate-300"}`;
   return (
     <section className="flex flex-col gap-8">
       <div>

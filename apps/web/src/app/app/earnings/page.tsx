@@ -79,7 +79,7 @@ export default async function EarningsPage() {
       <div>
         <h2 className="text-lg font-bold">การโอน</h2>
         {payouts.items.length === 0 ? <p className="mt-2 text-sm text-slate-500">ยังไม่มีการโอน</p> : (
-          <div className="mt-2 overflow-x-auto">
+          <div className="mt-2 scroll-x overflow-x-auto">
             <table className="w-full min-w-[560px] text-sm">
               <thead className="border-b border-slate-300 text-left text-slate-600"><tr>
                 <th className={td}>รอบ</th><th className={`${td} text-right`}>ค่าคอม</th><th className={`${td} text-right`}>หัก ณ ที่จ่าย</th>{payouts.items.some((p) => p.vat_satang) && <th className={`${td} text-right`}>VAT</th>}<th className={`${td} text-right`}>ยอดโอน</th><th className={td}>สถานะ</th><th className={td}>50 ทวิ</th>

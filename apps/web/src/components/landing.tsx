@@ -69,7 +69,7 @@ export async function Landing({ code, slug }: { code: string; slug: string | nul
                   <p className="font-semibold text-slate-900">{p.name}</p>
                   <p className="text-xs text-slate-500">{p.tagline ? `${p.tagline} · ` : ""}{p.seller_name}</p>
                 </div>
-                <a href={landingUrlFor(p, { code: partner.primaryCode, rclk: clickId, campaign: null })} rel="noopener" className="shrink-0 rounded-xl border border-white/15 px-4 py-2 text-sm font-semibold text-slate-900 hover:border-white/30">{p.cta_label} →</a>
+                <a href={landingUrlFor(p, { code: partner.primaryCode, rclk: clickId, campaign: null })} rel="noopener" className="shrink-0 rounded-xl border border-white/15 px-4 py-2 text-sm pointer-coarse:py-3 font-semibold text-slate-900 hover:border-white/30">{p.cta_label} →</a>
               </li>
             ))}
           </ul>
