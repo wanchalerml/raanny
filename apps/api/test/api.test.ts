@@ -198,6 +198,10 @@ describe("R3 nightly close in the cron (FR-R22, FR-R60)", () => {
   it("00:10 compares with Bisedd, applies the inbox, then closes yesterday; */5 finishes it", async () => {
     const p = await partner("a", "KRUA");
     const paid = "2026-11-10T14:00:00+07:00";
+    // the events arrive an hour after the payment, before the night run (with the real clock they arrived "after" the
+    // run once the real date passed 11 Nov 2569 00:10, and the close skipped them)
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.parse(paid) + 3_600_000);
     for (const e of [
       event("referral.attributed", { customer_ref: CUS, code: "KRUA", via: "code", click_id: null, signed_up_at: paid }),
       event("payment.succeeded", { payment_ref: PY, customer_ref: CUS, paid_at: paid, amount_ex_vat_satang: 249_000, vat_satang: 17_430,
@@ -206,7 +210,6 @@ describe("R3 nightly close in the cron (FR-R22, FR-R60)", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify({ object: "list", date: "2026-11-10", data: url.includes("/payments")
       ? [{ payment_ref: PY, customer_ref: CUS, paid_at: paid, amount_ex_vat_satang: 249_000 }] : [] }), { status: 200 })));
     const night = Date.parse("2026-11-10T17:10:00Z");
-    vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(night);
     try {
       await cron("10 17 * * *", night);

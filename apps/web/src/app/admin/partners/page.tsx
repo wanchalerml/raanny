@@ -38,14 +38,14 @@ export default async function PartnersPage() {
                 <ActionForm action={partnerAction} submit="ขอให้แก้" className="flex flex-col gap-2">
                   <input type="hidden" name="partner" value={p.id} /><input type="hidden" name="op" value="fix" />
                   {ruleSelect}
-                  <input name="url" placeholder="ลิงก์คลิป/โพสต์ (https://)" className={input} />
+                  <input name="url" inputMode="url" placeholder="ลิงก์คลิป/โพสต์ (https://)" className={input} />
                   <input name="note" required minLength={3} placeholder="สิ่งที่ต้องแก้" className={input} />
                 </ActionForm>
                 {isAdmin && p.status !== "suspended" && (
                   <ActionForm action={partnerAction} submit="ระงับบัญชี" className="flex flex-col gap-2">
                     <input type="hidden" name="partner" value={p.id} /><input type="hidden" name="op" value="suspend" />
                     {ruleSelect}
-                    <input name="url" placeholder="ลิงก์หลักฐาน (https://)" className={input} />
+                    <input name="url" inputMode="url" placeholder="ลิงก์หลักฐาน (https://)" className={input} />
                     <input name="note" required minLength={3} placeholder="เหตุผล" className={input} />
                   </ActionForm>
                 )}

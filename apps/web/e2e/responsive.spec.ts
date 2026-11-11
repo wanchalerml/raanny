@@ -1,0 +1,82 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// #ux-all (KOOL 11 พ.ย. 2569, rrevx docs/cowork/ux-all-platforms.md): the central criteria 1–3 on every page at every
+// size. 1 = no sideways scroll of the whole page · 2 = every tap target ≥ 44 × 44 px on a touch screen ·
+// 3 = every field ≥ 16 px (iOS does not zoom). Tables and the menu bar may scroll inside themselves (with a glow).
+
+const PARTNER = "ui-preview-session-token-0123456789abcdef";
+const STAFF = "ui-staff-session-token-0123456789abcdef00";
+
+const PAGES: [path: string, session: string | null][] = [
+  ["/", null], ["/login", null], ["/p/KRUA", null], ["/p/KRUA/ep3", null],
+  ["/app", PARTNER], ["/app/programs", PARTNER], ["/app/links", PARTNER], ["/app/stats", PARTNER],
+  ["/app/customers", PARTNER], ["/app/earnings", PARTNER], ["/app/kit", PARTNER], ["/app/guide", PARTNER],
+  ["/app/verify", PARTNER], ["/app/profile", PARTNER],
+  ["/admin", STAFF], ["/admin/review", STAFF], ["/admin/payouts", STAFF], ["/admin/partners", STAFF],
+  ["/admin/kit", STAFF], ["/admin/settings", STAFF], ["/admin/report", STAFF], ["/admin/programs", STAFF],
+  ["/admin/conversions", STAFF],
+];
+
+const SIZES: { name: string; width: number; height: number; touch: boolean }[] = [
+  { name: "phone-360", width: 360, height: 800, touch: true },
+  { name: "phone-384", width: 384, height: 830, touch: true },
+  { name: "phone-390", width: 390, height: 844, touch: true },
+  { name: "tablet-768", width: 768, height: 1024, touch: true },
+  { name: "tablet-1024", width: 1024, height: 768, touch: true },
+  { name: "desktop-1280", width: 1280, height: 800, touch: false },
+  { name: "desktop-1920", width: 1920, height: 1080, touch: false },
+];
+
+type Report = { scrollWidth: number; width: number; small: string[]; smallFields: string[] };
+
+/** Runs in the page: what breaks criteria 1–3. */
+function measure(minTap: number): Report {
+  const visible = (e: Element) => {
+    const r = e.getBoundingClientRect();
+    const s = getComputedStyle(e);
+    return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none";
+  };
+  const name = (e: Element) => `${e.tagName.toLowerCase()} "${((e as HTMLElement).innerText || (e as HTMLInputElement).value || e.getAttribute("name") || "").trim().replace(/\s+/g, " ").slice(0, 30)}"`;
+  // a checkbox counts with the label around it
+  const box = (e: Element) => {
+    const r = e.getBoundingClientRect();
+    const label = e.closest("label");
+    const input = e as HTMLInputElement;
+    if (label && (input.type === "checkbox" || input.type === "radio")) {
+      const l = label.getBoundingClientRect();
+      return { w: Math.max(r.width, l.width), h: Math.max(r.height, l.height) };
+    }
+    return { w: r.width, h: r.height };
+  };
+  const taps = [...document.querySelectorAll("a, button, [role=button], summary, select, textarea, input:not([type=hidden])")].filter(visible);
+  const small = minTap
+    ? taps.filter((e) => { const b = box(e); return Math.min(b.w, b.h) < minTap - 0.5; }).map((e) => { const b = box(e); return `${name(e)} ${Math.round(b.w)}×${Math.round(b.h)}`; })
+    : [];
+  const fields = [...document.querySelectorAll("select, textarea, input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file])")].filter(visible);
+  const smallFields = fields.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map(name);
+  return { scrollWidth: document.documentElement.scrollWidth, width: document.documentElement.clientWidth, small, smallFields };
+}
+
+async function open(page: Page, path: string) {
+  const res = await page.goto(path, { waitUntil: "networkidle" });
+  expect(res?.status(), `${path} answers 200`).toBe(200);
+  expect(new URL(page.url()).pathname, `${path} is not redirected (session works)`).toBe(path);
+}
+
+for (const size of SIZES) {
+  test.describe(`responsive ${size.name}`, () => {
+    test.use({ viewport: { width: size.width, height: size.height }, hasTouch: size.touch, isMobile: size.width < 800 });
+    for (const [path, session] of PAGES) {
+      test(`${path} — #ux-all criteria 1–3`, async ({ page, context }) => {
+        if (session) {
+          await context.addCookies([{ name: "__Host-raanny_session", value: session, domain: "127.0.0.1", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
+        }
+        await open(page, path);
+        const r = await page.evaluate(measure, size.touch ? 44 : 0);
+        expect.soft(r.scrollWidth, `criterion 1: no sideways scroll (${r.scrollWidth} > ${r.width})`).toBeLessThanOrEqual(r.width + 1);
+        expect.soft(r.small, "criterion 2: tap targets ≥ 44 px on touch").toEqual([]);
+        expect.soft(r.smallFields, "criterion 3: fields ≥ 16 px").toEqual([]);
+      });
+    }
+  });
+}

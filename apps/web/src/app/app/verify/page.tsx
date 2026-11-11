@@ -58,7 +58,7 @@ export default async function VerifyPage() {
         )}
         {v.kyc?.status !== "pending" && (
           <Editable open={v.kyc?.status !== "approved"} label="แก้ไขข้อมูล (ต้องตรวจใหม่ ระหว่างนั้นพักการโอน)">
-          <ActionForm action={submitKycAction} submit={v.kyc ? "ส่งใหม่" : "ส่งตรวจ"} className="grid gap-3">
+          <ActionForm action={submitKycAction} submit={v.kyc ? "ส่งใหม่" : "ส่งตรวจ"} sticky className="grid grid-cols-1 gap-3">
             {juristic ? (
               <>
                 <label className="flex flex-col gap-1"><span className="text-sm font-medium">ชื่อนิติบุคคลตามหนังสือรับรอง</span>
@@ -98,7 +98,7 @@ export default async function VerifyPage() {
         {v.approved_bank && <p className="text-sm text-amber-800">ระหว่างตรวจบัญชีใหม่ ระบบพักการโอน (บัญชีเดิม {v.approved_bank.bank_name} …{v.approved_bank.account_last4})</p>}
         {v.bank?.status !== "pending" && (
           <Editable open={v.bank?.status !== "approved"} label="เปลี่ยนบัญชี (ต้องตรวจใหม่ ระหว่างนั้นพักการโอน)">
-          <ActionForm action={submitBankAction} submit={v.bank ? "เปลี่ยนบัญชี" : "ส่งตรวจ"} className="grid gap-3">
+          <ActionForm action={submitBankAction} submit={v.bank ? "เปลี่ยนบัญชี" : "ส่งตรวจ"} sticky className="grid grid-cols-1 gap-3">
             <label className="flex flex-col gap-1"><span className="text-sm font-medium">ธนาคาร</span>
               <select name="bankCode" required className={input} defaultValue="">
                 <option value="" disabled>เลือกธนาคาร</option>

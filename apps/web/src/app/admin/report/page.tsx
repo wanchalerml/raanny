@@ -35,7 +35,7 @@ export default async function ReportPage({ searchParams }: PageProps<"/admin/rep
         <button className="rounded-lg bg-brand-600 px-3 py-1.5 font-semibold text-white">ดู</button>
       </form>
       <p className="mt-3 text-sm text-slate-700">ยอดซื้อ (ก่อน VAT หลังคืนเงิน, ไม่รวมโหมดทดสอบ) {baht(total.sales)} · ซื้อส่วนตัว {baht(total.self)} · ค่าคอมสุทธิ {baht(total.commission)} ({pct(total.commission, total.sales)})</p>
-      <div className="mt-4 overflow-x-auto">
+      <div className="mt-4 scroll-x overflow-x-auto">
         <table className="w-full min-w-[700px] text-sm">
           <thead className="border-b border-slate-300 text-slate-600"><tr>
             <th className="px-2 py-1 text-left">พาร์ทเนอร์</th><th className={td}>ยอดซื้อ</th><th className={td}>ซื้อส่วนตัว</th><th className={td}>ค่าคอม</th><th className={td}>หักคืน</th><th className={td}>ปรับยอด</th><th className={td}>สัดส่วน</th><th className={td}>โอนแล้ว</th>

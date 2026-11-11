@@ -30,7 +30,7 @@ export default async function PayoutsPage() {
             <p className="font-semibold">รอบ {r.pay_date} · {RUN[r.status] ?? r.status} <span className="font-normal text-slate-600">· {r.items.length} คน · ค่าคอม {baht(r.gross_satang)} · หัก {baht(r.wht_satang)}{r.vat_satang ? ` · VAT ${baht(r.vat_satang)}` : ""} · โอนรวม <b>{baht(r.net_satang)}</b> บาท</span></p>
             {r.price_error && <p className="mt-1 text-sm text-red-700">Bisedd ยังคำนวณไม่ได้: {r.price_error}</p>}
             {r.approved_by && <p className="text-xs text-slate-500">อนุมัติโดย {r.approved_by}</p>}
-            <div className="mt-2 overflow-x-auto">
+            <div className="mt-2 scroll-x overflow-x-auto">
               <table className="w-full min-w-[720px] text-sm">
                 <thead className="text-left text-slate-600"><tr><th className={td}>ผู้รับ</th><th className={td}>บัญชี</th><th className={`${td} text-right`}>ค่าคอม</th><th className={`${td} text-right`}>หัก</th><th className={`${td} text-right`}>VAT</th><th className={`${td} text-right`}>โอน</th><th className={td}>สถานะ</th><th className={td}></th></tr></thead>
                 <tbody>

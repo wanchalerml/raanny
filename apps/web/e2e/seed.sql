@@ -1,0 +1,44 @@
+-- e2e/responsive.spec.ts (#ux-all): one partner with links, clicks, customers, sales and commission, and one staff
+-- member with every role, so every page renders with data. Local D1 only (`--persist-to .wrangler/e2e`), never --remote.
+-- Session cookies: partner ui-preview-session-token-0123456789abcdef · staff ui-staff-session-token-0123456789abcdef00
+-- (sessions.token_hash = sha256 of the token). Re-running is harmless (INSERT OR IGNORE).
+INSERT OR IGNORE INTO users (id,provider,provider_sub,email,display_name,created_at) VALUES ('u_ui','google','ui-sub','krua@example.test','ครูเอ บัญชีง่าย',1790478000000);
+INSERT OR IGNORE INTO sessions (token_hash,user_id,kind,created_at,expires_at) VALUES ('28bf04c7b2cce227e73f653c8b4a188020c01270f05e7c739aacad541d817f6e','u_ui','partner',1793934000000,4102444800000);
+INSERT OR IGNORE INTO partners (id,user_id,type,display_name,status,agreement_version,agreed_at,adult_confirmed,created_at,updated_at) VALUES ('p_ui','u_ui','individual','ครูเอ บัญชีง่าย','active','2026-11-draft',1790478000000,1,1790478000000,1793934000000);
+INSERT OR IGNORE INTO referral_codes (code,partner_id,is_primary,created_at) VALUES ('KRUA','p_ui',1,1790478000000);
+INSERT OR IGNORE INTO links (id,partner_id,slug,platform,label,created_at) VALUES ('l_ui1','p_ui','ep3','tiktok','คลิป ep3',1790910000000);
+INSERT OR IGNORE INTO links (id,partner_id,slug,platform,label,created_at) VALUES ('l_ui2','p_ui','yt-vat','youtube','คลิป yt-vat',1790910000000);
+INSERT OR IGNORE INTO customers (customer_ref,partner_id,code,via,link_id,signed_up_at,signup_day,first_paid_at,created_at,updated_at) VALUES ('cus_ui0','p_ui','KRUA','link','l_ui1',1792465200000,'2026-10-20',1792468800000,1792468800000,1792468800000);
+INSERT OR IGNORE INTO sales (id,payment_ref,customer_ref,partner_id,paid_at,sale_date,amount_satang,vat_satang,channel,livemode,status,commission_run_id,source,created_at,updated_at) VALUES ('s_ui0','py_ui0','cus_ui0','p_ui',1792468800000,'2026-10-20',390000,27300,'promptpay',1,'commissioned','cr_ui1','webhook',1792468800000,1792468800000);
+INSERT OR IGNORE INTO customers (customer_ref,partner_id,code,via,link_id,signed_up_at,signup_day,first_paid_at,created_at,updated_at) VALUES ('cus_ui1','p_ui','KRUA','link','l_ui1',1792724400000,'2026-10-23',1792728000000,1792728000000,1792728000000);
+INSERT OR IGNORE INTO sales (id,payment_ref,customer_ref,partner_id,paid_at,sale_date,amount_satang,vat_satang,channel,livemode,status,commission_run_id,source,created_at,updated_at) VALUES ('s_ui1','py_ui1','cus_ui1','p_ui',1792728000000,'2026-10-23',99000,6930,'promptpay',1,'commissioned','cr_ui1','webhook',1792728000000,1792728000000);
+INSERT OR IGNORE INTO customers (customer_ref,partner_id,code,via,link_id,signed_up_at,signup_day,first_paid_at,created_at,updated_at) VALUES ('cus_ui2','p_ui','KRUA','link','l_ui1',1793070000000,'2026-10-27',1793073600000,1793073600000,1793073600000);
+INSERT OR IGNORE INTO sales (id,payment_ref,customer_ref,partner_id,paid_at,sale_date,amount_satang,vat_satang,channel,livemode,status,commission_run_id,source,created_at,updated_at) VALUES ('s_ui2','py_ui2','cus_ui2','p_ui',1793073600000,'2026-10-27',249000,17430,'promptpay',1,'commissioned','cr_ui1','webhook',1793073600000,1793073600000);
+INSERT OR IGNORE INTO customers (customer_ref,partner_id,code,via,link_id,signed_up_at,signup_day,first_paid_at,created_at,updated_at) VALUES ('cus_ui3','p_ui','KRUA','link','l_ui1',1793502000000,'2026-11-01',1793505600000,1793505600000,1793505600000);
+INSERT OR IGNORE INTO sales (id,payment_ref,customer_ref,partner_id,paid_at,sale_date,amount_satang,vat_satang,channel,livemode,status,commission_run_id,source,created_at,updated_at) VALUES ('s_ui3','py_ui3','cus_ui3','p_ui',1793505600000,'2026-11-01',39000,2730,'promptpay',1,'pooled',NULL,'webhook',1793505600000,1793505600000);
+INSERT OR IGNORE INTO customers (customer_ref,partner_id,code,via,link_id,signed_up_at,signup_day,first_paid_at,created_at,updated_at) VALUES ('cus_ui4','p_ui','KRUA','link','l_ui1',1793761200000,'2026-11-04',1793764800000,1793764800000,1793764800000);
+INSERT OR IGNORE INTO sales (id,payment_ref,customer_ref,partner_id,paid_at,sale_date,amount_satang,vat_satang,channel,livemode,status,commission_run_id,source,created_at,updated_at) VALUES ('s_ui4','py_ui4','cus_ui4','p_ui',1793764800000,'2026-11-04',99000,6930,'promptpay',1,'pooled',NULL,'webhook',1793764800000,1793764800000);
+INSERT OR IGNORE INTO customers (customer_ref,partner_id,code,via,link_id,signed_up_at,signup_day,first_paid_at,created_at,updated_at) VALUES ('cus_ui5','p_ui','KRUA','link','l_ui1',1793847600000,'2026-11-05',1793851200000,1793851200000,1793851200000);
+INSERT OR IGNORE INTO sales (id,payment_ref,customer_ref,partner_id,paid_at,sale_date,amount_satang,vat_satang,channel,livemode,status,commission_run_id,source,created_at,updated_at) VALUES ('s_ui5','py_ui5','cus_ui5','p_ui',1793851200000,'2026-11-05',39000,2730,'promptpay',1,'pooled',NULL,'webhook',1793851200000,1793851200000);
+INSERT OR IGNORE INTO customers (customer_ref,partner_id,code,via,link_id,signed_up_at,signup_day,created_at,updated_at) VALUES ('cus_ui6','p_ui','KRUA','link','l_ui2',1793682000000,'2026-11-03',1793682000000,1793682000000);
+INSERT OR IGNORE INTO customers (customer_ref,partner_id,code,via,link_id,signed_up_at,signup_day,created_at,updated_at) VALUES ('cus_ui7','p_ui','KRUA','link','l_ui2',1793768400000,'2026-11-04',1793768400000,1793768400000);
+INSERT OR IGNORE INTO customers (customer_ref,partner_id,code,via,link_id,signed_up_at,signup_day,created_at,updated_at) VALUES ('cus_ui8','p_ui','KRUA','link','l_ui2',1793854800000,'2026-11-05',1793854800000,1793854800000);
+INSERT OR IGNORE INTO customers (customer_ref,partner_id,code,via,link_id,signed_up_at,signup_day,created_at,updated_at) VALUES ('cus_ui9','p_ui','KRUA','link','l_ui2',1793941200000,'2026-11-06',1793941200000,1793941200000);
+INSERT OR IGNORE INTO commission_runs (id,partner_id,close_date,schedule_id,pool_satang,rate_bp,commission_satang,sales_paid,created_at) VALUES ('cr_ui1','p_ui','2026-10-27','ts_first',738000,1500,110700,3,1793070000000);
+INSERT OR IGNORE INTO ledger_entries (id,partner_id,kind,amount_satang,entry_date,ref_table,ref_id,created_at) VALUES ('le_ui1','p_ui','commission',110700,'2026-10-27','commission_runs','cr_ui1',1793070000000);
+UPDATE programs SET status = 'active' WHERE id IN ('cars-tokens', 'platform-build', 'dinotrak');
+UPDATE partners SET status = 'verified' WHERE id = 'p_ui';
+INSERT OR IGNORE INTO program_enrollments (partner_id, program_id, status, accepted_terms_version, accepted_at, approved_by, approved_at, created_at, updated_at) VALUES ('p_ui', 'cars-tokens', 'approved', '2026-12-draft', 1794027600000, 'auto-internal', 1794027600000, 1794027600000, 1794027600000);
+INSERT OR IGNORE INTO links (id, partner_id, slug, platform, label, created_at, program_id) VALUES ('l_ui3', 'p_ui', 'cars-ep1', 'tiktok', 'รีวิวลงประกาศรถ', 1794027600000, 'cars-tokens');
+INSERT OR IGNORE INTO conversions (id, program_id, conversion_ref, partner_id, customer_ref, kind, amount_satang, commission_satang, status, occurred_at, occurred_day, source, created_at, updated_at) VALUES ('cv_ui1', 'cars-tokens', 'listing-1', 'p_ui', 'owner-1', 'order', 92523, 18504, 'credited', 1794027600000, '2026-11-06', 'webhook', 1794027600000, 1794027600000);
+INSERT OR IGNORE INTO ledger_entries (id, partner_id, kind, amount_satang, entry_date, ref_table, ref_id, created_at, program_id) VALUES ('le_ui_cv1', 'p_ui', 'commission', 18504, '2026-11-06', 'conversions', 'cv_ui1', 1794027600000, 'cars-tokens');
+INSERT OR IGNORE INTO users (id,provider,provider_sub,email,display_name,created_at) VALUES ('u_staff','google','staff-sub','admin@example.test','Admin',1794027600000);
+INSERT OR IGNORE INTO staff_roles (email,role,granted_at) VALUES ('admin@example.test','admin',1794027600000),('admin@example.test','reviewer',1794027600000),('admin@example.test','payout_approver',1794027600000);
+INSERT OR IGNORE INTO sessions (token_hash,user_id,kind,created_at,expires_at) VALUES ('b96261d512d05b1e1c07cb06440296d4022c8cb0d5b505e814604d65a3b707b8','u_staff','staff',1794027600000,4102444800000);
+INSERT OR IGNORE INTO ledger_entries (id,partner_id,kind,amount_satang,entry_date,ref_table,ref_id,created_at) VALUES ('le_neg','p_ui','clawback',-5000,'2026-06-01','refunds','r_x',1794027600000);
+
+-- 30 days of clicks ending today, so the stats page has rows whenever the test runs
+INSERT OR IGNORE INTO click_daily (partner_id,link_id,day,clicks,unique_clicks,bot_clicks)
+WITH RECURSIVE d(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM d WHERE n < 29)
+SELECT 'p_ui', l.id, date('now', '-' || d.n || ' days'), 40 + (d.n * 7) % 60, 30 + (d.n * 5) % 40, d.n % 4
+FROM d CROSS JOIN (SELECT 'l_ui1' AS id UNION ALL SELECT 'l_ui2') l;

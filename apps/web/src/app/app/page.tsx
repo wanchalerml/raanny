@@ -87,8 +87,8 @@ export default async function AppHome() {
               </div>
             )}
             <div className="mt-6 flex flex-wrap gap-3">
-              <Link href="/app/links" className="rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white">+ ลิงก์ใหม่สำหรับคลิป</Link>
-              <Link href="/app/kit" className="rounded-xl border border-white/10 px-5 py-2.5 text-sm font-semibold text-slate-800 hover:border-white/25">สื่อและสคริปต์</Link>
+              <Link href="/app/links" className="rounded-xl bg-brand-600 px-5 py-2.5 text-sm pointer-coarse:py-3 font-semibold text-white">+ ลิงก์ใหม่สำหรับคลิป</Link>
+              <Link href="/app/kit" className="rounded-xl border border-white/10 px-5 py-2.5 text-sm pointer-coarse:py-3 font-semibold text-slate-800 hover:border-white/25">สื่อและสคริปต์</Link>
             </div>
           </div>
           <div className="rounded-2xl border border-white/5 bg-black/20 p-4">

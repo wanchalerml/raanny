@@ -72,7 +72,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/app/stats"
           <Link key={v.key} href={q(v.key)} className="nav-pill" aria-current={v.key === view ? "page" : undefined}>{v.label}</Link>
         ))}
       </nav>
-      <div className="glass overflow-x-auto p-2">
+      <div className="glass scroll-x overflow-x-auto p-2">
         <table className="w-full min-w-[640px] text-sm">
           <thead className="border-b border-slate-300 text-slate-600">
             <tr>

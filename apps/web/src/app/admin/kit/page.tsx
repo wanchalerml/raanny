@@ -21,7 +21,7 @@ export default async function AdminKitPage() {
       <div className="flex flex-wrap gap-2">
         <select name="audience" defaultValue={s?.audience ?? "online_shop"} className={input}>{AUDIENCES.map((a) => <option key={a} value={a}>{AUDIENCE_TH[a]}</option>)}</select>
         <select name="length" defaultValue={s?.length ?? "60s"} className={input}>{LENGTHS.map((l) => <option key={l} value={l}>{LENGTH_TH[l]}</option>)}</select>
-        <input name="title" required defaultValue={s?.title} placeholder="ชื่อ" maxLength={120} className={`${input} flex-1`} />
+        <input name="title" required defaultValue={s?.title} placeholder="ชื่อ" maxLength={120} className={`${input} min-w-48 flex-1`} />
       </div>
       <textarea name="body" required rows={6} defaultValue={s?.body} maxLength={6000} className={input} />
     </ActionForm>

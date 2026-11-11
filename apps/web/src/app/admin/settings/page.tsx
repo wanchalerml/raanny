@@ -47,16 +47,16 @@ export default async function SettingsPage() {
         <h2 className="text-xl font-bold">ชุดอัตราค่าคอม (FR-R25)</h2>
         <p className="mt-1 text-sm text-slate-700">ใช้อยู่ (ตั้งแต่ {current.effective_from}): ขั้นต่ำ {baht(current.schedule.minSatang)} · ยกยอด {current.schedule.carryDays} รอบ ·{" "}
           {current.schedule.tiers.map(([min, bp]) => `≥ ${baht(min)} = ${bp / 100}%`).join(" · ")}</p>
-        <ActionForm action={tierAction} submit="เพิ่มชุดอัตราใหม่" className="mt-3 flex flex-col gap-2 rounded-lg border border-slate-200 p-3">
+        <ActionForm action={tierAction} submit="เพิ่มชุดอัตราใหม่" sticky className="mt-3 flex flex-col gap-2 rounded-lg border border-slate-200 p-3">
           <div className="flex flex-wrap gap-2 text-sm">
             <label className="flex flex-col gap-1">มีผลตั้งแต่<input type="date" name="from" required min={today} className={input} /></label>
-            <label className="flex flex-col gap-1">ขั้นต่ำ (บาท)<input name="minimum" required defaultValue={current.schedule.minSatang / 100} className={input} /></label>
-            <label className="flex flex-col gap-1">ยกยอด (รอบ)<input name="carry" required defaultValue={current.schedule.carryDays} className={input} /></label>
+            <label className="flex flex-col gap-1">ขั้นต่ำ (บาท)<input name="minimum" required inputMode="decimal" defaultValue={current.schedule.minSatang / 100} className={input} /></label>
+            <label className="flex flex-col gap-1">ยกยอด (รอบ)<input name="carry" required inputMode="numeric" defaultValue={current.schedule.carryDays} className={input} /></label>
           </div>
           {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="flex gap-2 text-sm">
-              <input name={`min${i}`} placeholder="ยอดตั้งแต่ (บาท)" defaultValue={current.schedule.tiers[i] ? current.schedule.tiers[i][0] / 100 : ""} className={input} />
-              <input name={`pct${i}`} placeholder="อัตรา %" defaultValue={current.schedule.tiers[i] ? current.schedule.tiers[i][1] / 100 : ""} className={input} />
+            <div key={i} className="grid grid-cols-2 gap-2 text-sm sm:flex">
+              <input name={`min${i}`} inputMode="decimal" placeholder="ยอดตั้งแต่ (บาท)" defaultValue={current.schedule.tiers[i] ? current.schedule.tiers[i][0] / 100 : ""} className={input} />
+              <input name={`pct${i}`} inputMode="decimal" placeholder="อัตรา %" defaultValue={current.schedule.tiers[i] ? current.schedule.tiers[i][1] / 100 : ""} className={input} />
             </div>
           ))}
           <input name="note" placeholder="หมายเหตุ (เช่น Kelvin อนุมัติเมื่อ…)" className={input} />
