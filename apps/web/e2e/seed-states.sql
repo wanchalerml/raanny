@@ -39,3 +39,21 @@ INSERT OR IGNORE INTO partner_bank_accounts (id,partner_id,bank_code,account_no_
 -- signed in with Google but not a partner yet (partner_signup = staff_only)
 INSERT OR IGNORE INTO users (id,provider,provider_sub,email,display_name,created_at) VALUES ('u_new','google','new-sub','new@example.test','ผู้ใช้ใหม่',1794027600000);
 INSERT OR IGNORE INTO sessions (token_hash,user_id,kind,created_at,expires_at) VALUES ('1226afa439c96eabc640eb1212562b44f400c835e945bba1967a935f94cbd97c','u_new','partner',1794027600000,4102444800000);
+
+-- (13 พ.ย. รอบ 2) verification rejected with long reasons, and a pay run Bisedd could not price yet
+-- Session: rejected partner ui-rejected-session-token-0123456789abcd
+INSERT OR IGNORE INTO users (id,provider,provider_sub,email,display_name,created_at) VALUES ('u_rej','google','rej-sub','rej@example.test','ผู้ถูกขอให้แก้',1794027600000);
+INSERT OR IGNORE INTO sessions (token_hash,user_id,kind,created_at,expires_at) VALUES ('458d1d260d518ff91a648f3f0a0bacb3e3b96c07e02b6c9e1a4efb44b40421a3','u_rej','partner',1794027600000,4102444800000);
+INSERT OR IGNORE INTO partners (id,user_id,type,display_name,status,agreement_version,agreed_at,adult_confirmed,created_at,updated_at) VALUES ('p_rej','u_rej','individual','ผู้ถูกขอให้แก้','active','2026-11-draft',1794027600000,1,1794027600000,1794027600000);
+INSERT OR IGNORE INTO referral_codes (code,partner_id,is_primary,created_at) VALUES ('REJT','p_rej',1,1794027600000);
+INSERT OR IGNORE INTO files (id,partner_id,purpose,r2_key,content_type,size_bytes,created_at) VALUES
+ ('f_rej_id','p_rej','id_card','e2e/p_rej/id.jpg','image/jpeg',90000,1794027600000),
+ ('f_rej_self','p_rej','selfie','e2e/p_rej/selfie.jpg','image/jpeg',90000,1794027600000);
+INSERT OR IGNORE INTO partner_kyc (id,partner_id,type,legal_name,tax_id_enc,tax_id_hash,tax_id_last4,branch_code,address,vat_registered,file_ids,status,submitted_at,reviewed_by,reviewed_at,reject_reason) VALUES
+ ('kyc_rej','p_rej','individual','นายทดสอบ ถูกขอให้แก้','v1.e2e-placeholder-not-a-real-ciphertext','cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc','4321',NULL,'55 ซอยทดสอบ ถนนทดสอบ แขวงทดสอบ เขตทดสอบ กรุงเทพมหานคร 10100',0,'["f_rej_id","f_rej_self"]','rejected',1794027600000,'admin@example.test',1794031200000,'รูปบัตรประชาชนเบลอจนอ่านเลข 13 หลักไม่ได้ และรูปคู่บัตรไม่เห็นใบหน้าชัด กรุณาถ่ายใหม่ในที่สว่าง ไม่มีแสงสะท้อนบนบัตร แล้วส่งตรวจอีกครั้ง');
+INSERT OR IGNORE INTO partner_bank_accounts (id,partner_id,bank_code,account_no_enc,account_last4,account_name,book_file_id,status,submitted_at,reviewed_by,reviewed_at,reject_reason) VALUES
+ ('bank_rej','p_rej','002','v1.e2e-placeholder-not-a-real-ciphertext','4444','ชื่อบัญชีไม่ตรงกับชื่อในบัตร',NULL,'rejected',1794027600000,'admin@example.test',1794031200000,'ชื่อบัญชีต้องตรงกับชื่อที่ยืนยันตัวตน (นายทดสอบ ถูกขอให้แก้) บัญชีร่วมหรือบัญชีนิติบุคคลอื่นใช้ไม่ได้');
+INSERT OR IGNORE INTO payout_batches (id,pay_date,status,price_error,created_at) VALUES
+ ('pb_err','2026-12-01','draft','Bisedd ตอบ 503 ขณะคำนวณหัก ณ ที่จ่าย (IC-05) จะลองใหม่ในรอบ cron ถัดไป · ข้อความยาวเพื่อดูการตัดบรรทัดบนจอแคบ',1794027600000);
+INSERT OR IGNORE INTO payout_items (id,batch_id,partner_id,kyc_id,bank_account_id,payee_name,payee_type,gross_satang,status,created_at,updated_at) VALUES
+ ('pi_err','pb_err','p_ui','kyc_ui','bank_ui','นางสาวครูเอ บัญชีง่าย','individual',52000,'draft',1794027600000,1794027600000);

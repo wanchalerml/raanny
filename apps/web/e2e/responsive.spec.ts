@@ -9,6 +9,7 @@ const PARTNER = "ui-preview-session-token-0123456789abcdef"; // KRUA: verified, 
 const STAFF = "ui-staff-session-token-0123456789abcdef00";
 const JURISTIC = "ui-juristic-session-token-0123456789abcd"; // SHOP: company papers waiting in the review queue
 const NEWUSER = "ui-newuser-session-token-0123456789abcdef"; // signed in, not a partner yet
+const REJECTED = "ui-rejected-session-token-0123456789abcd"; // verification and bank account sent back with reasons
 
 const PAGES: [path: string, session: string | null][] = [
   ["/", null], ["/login", null], ["/p/KRUA", null], ["/p/KRUA/ep3", null],
@@ -21,8 +22,10 @@ const PAGES: [path: string, session: string | null][] = [
   // the states the first seed did not have (e2e/seed-states.sql)
   ["/app", JURISTIC], ["/app/verify", JURISTIC], ["/app/earnings", JURISTIC], ["/app/profile", JURISTIC],
   ["/app", NEWUSER],
+  ["/app/verify", REJECTED], ["/app", REJECTED],
+  ["/no-such-page", null], // the 404 page (answers 404, checked like any page)
 ];
-const WHO = new Map([[null, "guest"], [PARTNER, "partner"], [STAFF, "staff"], [JURISTIC, "juristic pending"], [NEWUSER, "not a partner"]]);
+const WHO = new Map([[null, "guest"], [PARTNER, "partner"], [STAFF, "staff"], [JURISTIC, "juristic pending"], [NEWUSER, "not a partner"], [REJECTED, "rejected"]]);
 
 const SIZES: { name: string; width: number; height: number; touch: boolean }[] = [
   { name: "phone-360", width: 360, height: 800, touch: true },
@@ -70,7 +73,8 @@ function measure(minTap: number): Report {
 
 async function open(page: Page, path: string) {
   const res = await page.goto(path, { waitUntil: "networkidle" });
-  expect(res?.status(), `${path} answers 200`).toBe(200);
+  const want = path.startsWith("/no-such-") ? 404 : 200;
+  expect(res?.status(), `${path} answers ${want}`).toBe(want);
   expect(new URL(page.url()).pathname, `${path} is not redirected (session works)`).toBe(path);
 }
 
