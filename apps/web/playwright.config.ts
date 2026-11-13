@@ -16,6 +16,7 @@ export default defineConfig({
     command: [
       `wrangler d1 migrations apply raanny --local ${PERSIST}`,
       `wrangler d1 execute raanny --local ${PERSIST} --file e2e/seed.sql`,
+      `wrangler d1 execute raanny --local ${PERSIST} --file e2e/seed-states.sql`,
       `wrangler dev --port ${PORT} --ip 127.0.0.1 ${PERSIST} --var RAANNY_CLICK_SALT:e2e-only-salt`,
     ].join(" && "),
     url: `http://127.0.0.1:${PORT}/healthz`,

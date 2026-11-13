@@ -5,8 +5,10 @@ import { expect, test, type Page } from "@playwright/test";
 // 3 = every field ≥ 16 px (iOS does not zoom) · 4 (part) = no button/link squeezed narrower than its own text
 // (a min-width in a flex row did that to the menu on 11 Nov). Tables and the menu bar may scroll inside themselves.
 
-const PARTNER = "ui-preview-session-token-0123456789abcdef";
+const PARTNER = "ui-preview-session-token-0123456789abcdef"; // KRUA: verified, paid and priced pay runs
 const STAFF = "ui-staff-session-token-0123456789abcdef00";
+const JURISTIC = "ui-juristic-session-token-0123456789abcd"; // SHOP: company papers waiting in the review queue
+const NEWUSER = "ui-newuser-session-token-0123456789abcdef"; // signed in, not a partner yet
 
 const PAGES: [path: string, session: string | null][] = [
   ["/", null], ["/login", null], ["/p/KRUA", null], ["/p/KRUA/ep3", null],
@@ -16,7 +18,11 @@ const PAGES: [path: string, session: string | null][] = [
   ["/admin", STAFF], ["/admin/review", STAFF], ["/admin/payouts", STAFF], ["/admin/partners", STAFF],
   ["/admin/kit", STAFF], ["/admin/settings", STAFF], ["/admin/report", STAFF], ["/admin/programs", STAFF],
   ["/admin/conversions", STAFF],
+  // the states the first seed did not have (e2e/seed-states.sql)
+  ["/app", JURISTIC], ["/app/verify", JURISTIC], ["/app/earnings", JURISTIC], ["/app/profile", JURISTIC],
+  ["/app", NEWUSER],
 ];
+const WHO = new Map([[null, "guest"], [PARTNER, "partner"], [STAFF, "staff"], [JURISTIC, "juristic pending"], [NEWUSER, "not a partner"]]);
 
 const SIZES: { name: string; width: number; height: number; touch: boolean }[] = [
   { name: "phone-360", width: 360, height: 800, touch: true },
@@ -72,7 +78,7 @@ for (const size of SIZES) {
   test.describe(`responsive ${size.name}`, () => {
     test.use({ viewport: { width: size.width, height: size.height }, hasTouch: size.touch, isMobile: size.width < 800 });
     for (const [path, session] of PAGES) {
-      test(`${path} — #ux-all criteria 1–3`, async ({ page, context }) => {
+      test(`${path} (${WHO.get(session)}) — #ux-all criteria 1–4`, async ({ page, context }) => {
         if (session) {
           await context.addCookies([{ name: "__Host-raanny_session", value: session, domain: "127.0.0.1", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
         }
