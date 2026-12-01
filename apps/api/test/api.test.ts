@@ -62,7 +62,7 @@ describe("raanny-api basics", () => {
   it("answers the health check as JSON that cannot run in a browser", async () => {
     const res = await worker.fetch(new Request("https://raanny.bisedd.com/api/healthz"), env);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, service: "raanny-api", schema: { latest: "0011", missing: [], recorded: null },
+    expect(await res.json()).toEqual({ ok: true, service: "raanny-api", schema: { latest: "0012", missing: [], recorded: null },
       jobs: { close: { last_done: null, open_days: 0 }, reconcile: null, inbox: { pending: 0, failed: 0 }, payouts: { open_runs: 0, price_error: false } } });
     expect(res.headers.get("content-type")).toMatch(/^application\/json/);
     expect(res.headers.get("content-security-policy")).toBe("default-src 'none'; frame-ancestors 'none'");

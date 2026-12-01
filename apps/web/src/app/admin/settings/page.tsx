@@ -16,6 +16,7 @@ const EDITABLE: { key: SettingKey; label: string; hint: string }[] = [
   { key: "negative_alert_days", label: "แจ้งเตือนยอดติดลบค้างเกินกี่วัน", hint: "1–365 · 90 ตาม brand-06 (แจ้งในหน้าเจ้าหน้าที่ ไม่ทวงเงินคืน)" },
   { key: "partner_signup", label: "การรับสมัครพาร์ทเนอร์", hint: "closed / staff_only / open — open หลังนักกฎหมายตรวจเท่านั้น (R6)" },
   { key: "count_test_sales", label: "นับยอดซื้อโหมดทดสอบ", hint: "true / false — true เฉพาะตอนทดสอบกับ Bisedd" },
+  { key: "mcp_enabled", label: "การเชื่อมต่อ Claude (MCP)", hint: "false = ปิด (ทุกคำขอตอบ 503) · [\"KELVIN\"] = เปิดเฉพาะรหัสในรายการ (ช่วง KOOL ทดสอบ) · true = เปิดทุกคน หลังทดสอบจาก Claude.ai ครบทุก tool (#mcp-all-raanny)" },
 ];
 
 // FR-R47: settings with history (a new row from now, never back-dated) and FR-R25 rate schedules from a future day.

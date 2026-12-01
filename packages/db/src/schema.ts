@@ -14,6 +14,7 @@ export const SCHEMA_TABLES: Record<string, string[]> = {
   "0009": [],
   "0010": ["programs", "program_enrollments", "program_customers", "conversions", "test_events"],
   "0011": ["conversion_refunds"],
+  "0012": ["mcp_clients", "mcp_grants", "mcp_auth_codes", "mcp_tokens"],
 };
 
 /** Columns added with ALTER TABLE (a Console run can stop before them while the tables exist). */

@@ -7,7 +7,12 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-09-25",
   "compatibility_flags": ["nodejs_compat"],
-  "routes": [{ "pattern": "raanny.bisedd.com/api/*", "zone_name": "bisedd.com" }],
+  "routes": [
+    { "pattern": "raanny.bisedd.com/api/*", "zone_name": "bisedd.com" },
+    // #mcp-all-raanny (MCP-5): the Claude connector and its OAuth discovery at the root of the domain
+    { "pattern": "raanny.bisedd.com/mcp", "zone_name": "bisedd.com" },
+    { "pattern": "raanny.bisedd.com/.well-known/oauth-*", "zone_name": "bisedd.com" }
+  ],
   "d1_databases": [
     {
       "binding": "DB",

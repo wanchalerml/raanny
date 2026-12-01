@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   archiveLink, createLink, createPartner, dataKeysFromEnv, DbAuthError, DbInputError, deleteAllSessions, markCustomerSelf, setPrimaryCode,
-  enrollProgram, submitBankAccount, submitKyc, submitTaxInvoice, updateProfile,
+  enrollProgram, revokeMyMcpGrant, submitBankAccount, submitKyc, submitTaxInvoice, updateProfile,
   type SocialKey, SOCIAL_KEYS,
 } from "@raanny/db";
 import { getEnv } from "@/lib/server/env";
@@ -67,6 +67,14 @@ export async function archiveLinkAction(form: FormData): Promise<void> {
   const { DB } = await getEnv();
   await archiveLink(DB, actor, str(form, "linkId"));
   revalidatePath("/app/links");
+}
+
+/** #mcp-all-raanny (MCP-5): the partner ends one AI connection; it stops on its next request. */
+export async function revokeMcpGrantAction(form: FormData): Promise<void> {
+  const { actor } = await requireViewer("/app/profile");
+  const { DB } = await getEnv();
+  await revokeMyMcpGrant(DB, actor, str(form, "grantId"));
+  revalidatePath("/app/profile");
 }
 
 export async function profileAction(_: FormState, form: FormData): Promise<FormState> {

@@ -8,6 +8,7 @@ import {
 } from "@raanny/db";
 import { safeEqual, verifySignature } from "./signature";
 import { MAX_OCR_BYTES, OCR_MODEL_DEFAULT, OCR_PROMPT, parseIdCard, toBase64 } from "./ocr";
+import { handleMcpRoutes, isMcpPath } from "./mcp";
 
 export interface Env {
   DB: D1Database;
@@ -333,6 +334,8 @@ export async function payoutJobs(env: Env, now: number): Promise<Record<string, 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    // #mcp-all-raanny (MCP-5): /mcp, /.well-known/oauth-* and /api/oauth/* (the Claude connector)
+    if (isMcpPath(url.pathname)) return handleMcpRoutes(request, env);
     if (url.pathname === "/api/healthz" && request.method === "GET") {
       // which migrations really ran (table names only), so a deploy can be checked from outside
       const schema = await schemaStatus(env.DB).catch(() => null);
