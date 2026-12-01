@@ -13,3 +13,8 @@
 - API `apps/api` = Worker `raanny-api` route `raanny.bisedd.com/api/*` · Workers Builds: root `apps/api`, deploy `pnpm run deploy`
 - ฐานข้อมูล D1 `raanny` (ใส่ `database_id` ใน `wrangler.jsonc` ทั้งสอง Worker) · migration: `wrangler d1 migrations apply raanny --remote` (ใน `apps/api`)
 - ไฟล์ R2 `raanny-files` (ส่วนตัว)
+
+## License
+
+Source code: [AGPL-3.0-only](LICENSE) © 2026 HASHBX GLOBAL COMPANY LIMITED. Names, logos and brand assets are not covered — see [TRADEMARKS.md](TRADEMARKS.md).
+Secrets are never stored in this repository; report security issues privately to support@rrevx.com (do not open a public issue).
