@@ -7,6 +7,8 @@ export const SETTING_KEYS = [
   "attribution_days", "bind_months", "carry_days", "refund_policy", "anomaly_hold", "partner_signup", "count_test_sales",
   // 0009 (brand-06, brand-15)
   "payout_hold_days", "min_payout_satang", "negative_alert_days",
+  // 0012 (#mcp-all-raanny): Claude connector on/off
+  "mcp_enabled",
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 

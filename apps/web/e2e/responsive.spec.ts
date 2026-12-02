@@ -11,6 +11,12 @@ const JURISTIC = "ui-juristic-session-token-0123456789abcd"; // SHOP: company pa
 const NEWUSER = "ui-newuser-session-token-0123456789abcdef"; // signed in, not a partner yet
 const REJECTED = "ui-rejected-session-token-0123456789abcd"; // verification and bank account sent back with reasons
 
+const CONSENT = "/oauth/authorize?" + new URLSearchParams({
+  response_type: "code", client_id: "mcpc_e2eclaude0000000000", redirect_uri: "https://claude.ai/api/mcp/auth_callback",
+  code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", code_challenge_method: "S256", state: "e2e", scope: "read",
+  resource: "https://raanny.bisedd.com/mcp",
+});
+
 const PAGES: [path: string, session: string | null][] = [
   ["/", null], ["/login", null], ["/p/KRUA", null], ["/p/KRUA/ep3", null],
   ["/app", PARTNER], ["/app/programs", PARTNER], ["/app/links", PARTNER], ["/app/stats", PARTNER],
@@ -24,6 +30,7 @@ const PAGES: [path: string, session: string | null][] = [
   ["/app", NEWUSER],
   ["/app/verify", REJECTED], ["/app", REJECTED],
   ["/no-such-page", null], // the 404 page (answers 404, checked like any page)
+  [CONSENT, PARTNER], // #mcp-all-raanny: "เชื่อมต่อ Claude กับ Raanny"
 ];
 const WHO = new Map([[null, "guest"], [PARTNER, "partner"], [STAFF, "staff"], [JURISTIC, "juristic pending"], [NEWUSER, "not a partner"], [REJECTED, "rejected"]]);
 
@@ -75,14 +82,14 @@ async function open(page: Page, path: string) {
   const res = await page.goto(path, { waitUntil: "networkidle" });
   const want = path.startsWith("/no-such-") ? 404 : 200;
   expect(res?.status(), `${path} answers ${want}`).toBe(want);
-  expect(new URL(page.url()).pathname, `${path} is not redirected (session works)`).toBe(path);
+  expect(new URL(page.url()).pathname, `${path} is not redirected (session works)`).toBe(path.split("?")[0]);
 }
 
 for (const size of SIZES) {
   test.describe(`responsive ${size.name}`, () => {
     test.use({ viewport: { width: size.width, height: size.height }, hasTouch: size.touch, isMobile: size.width < 800 });
     for (const [path, session] of PAGES) {
-      test(`${path} (${WHO.get(session)}) — #ux-all criteria 1–4`, async ({ page, context }) => {
+      test(`${path.split("?")[0]} (${WHO.get(session)}) — #ux-all criteria 1–4`, async ({ page, context }) => {
         if (session) {
           await context.addCookies([{ name: "__Host-raanny_session", value: session, domain: "127.0.0.1", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
         }

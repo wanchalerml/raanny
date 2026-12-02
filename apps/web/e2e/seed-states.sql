@@ -57,3 +57,7 @@ INSERT OR IGNORE INTO payout_batches (id,pay_date,status,price_error,created_at)
  ('pb_err','2026-12-01','draft','Bisedd ตอบ 503 ขณะคำนวณหัก ณ ที่จ่าย (IC-05) จะลองใหม่ในรอบ cron ถัดไป · ข้อความยาวเพื่อดูการตัดบรรทัดบนจอแคบ',1794027600000);
 INSERT OR IGNORE INTO payout_items (id,batch_id,partner_id,kyc_id,bank_account_id,payee_name,payee_type,gross_satang,status,created_at,updated_at) VALUES
  ('pi_err','pb_err','p_ui','kyc_ui','bank_ui','นางสาวครูเอ บัญชีง่าย','individual',52000,'draft',1794027600000,1794027600000);
+
+-- (2 ธ.ค. #mcp-all-raanny) a registered Claude client, so the OAuth consent page (/oauth/authorize) can be checked
+INSERT OR IGNORE INTO mcp_clients (id,name,redirect_uris,created_at) VALUES
+ ('mcpc_e2eclaude0000000000','Claude','["https://claude.ai/api/mcp/auth_callback"]',1794027600000);

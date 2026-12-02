@@ -14,10 +14,18 @@ export type CspOptions = {
   nonce: string;
   /** `next dev` needs eval and inline styles for fast refresh; production never gets them. */
   dev?: boolean;
+  /** Extra form-action sources (only the OAuth consent page, which sends the person back to Claude). */
+  formAction?: readonly string[];
 };
 
+/**
+ * #mcp-all-raanny (MCP-5): where /oauth/authorize may send the person back to after "อนุญาต" (browsers apply
+ * form-action to the redirect after a form post). The same hosts as redirectAllowed() in @raanny/db's mcp.ts.
+ */
+export const OAUTH_FORM_ACTION = ["https://claude.ai", "https://claude.com", "http://localhost:*", "http://127.0.0.1:*"] as const;
+
 /** The Content-Security-Policy header value for one response. */
-export function buildCsp({ nonce, dev = false }: CspOptions): string {
+export function buildCsp({ nonce, dev = false, formAction = [] }: CspOptions): string {
   if (!/^[A-Za-z0-9+/=]{16,}$/.test(nonce)) throw new Error("invalid CSP nonce");
   const directives: [string, string[]][] = [
     ["default-src", ["'self'"]],
@@ -28,7 +36,7 @@ export function buildCsp({ nonce, dev = false }: CspOptions): string {
     ["connect-src", ["'self'"]],
     ["object-src", ["'none'"]],
     ["base-uri", ["'self'"]],
-    ["form-action", ["'self'"]],
+    ["form-action", ["'self'", ...formAction]],
     ["frame-src", ["'none'"]],
     ["frame-ancestors", ["'none'"]],
   ];

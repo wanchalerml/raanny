@@ -1,12 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { buildCsp, newNonce, SECURITY_HEADERS } from "@/lib/csp";
+import { buildCsp, newNonce, OAUTH_FORM_ACTION, SECURITY_HEADERS } from "@/lib/csp";
 
 // FR-R50: a per-request nonce CSP. Next.js reads the nonce from the request's Content-Security-Policy header and
 // puts it on its own scripts. FR-R52: this proxy never reads, sets or deletes cookies — in particular the
 // `bisedd_*` cookies that Bisedd sets on .bisedd.com and the browser also sends here.
 export function proxy(request: NextRequest) {
   const nonce = newNonce();
-  const csp = buildCsp({ nonce, dev: process.env.NODE_ENV === "development" });
+  const csp = buildCsp({
+    nonce,
+    dev: process.env.NODE_ENV === "development",
+    // MCP-5: only the consent page may post a form whose answer goes back to Claude
+    formAction: request.nextUrl.pathname === "/oauth/authorize" ? OAUTH_FORM_ACTION : [],
+  });
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);

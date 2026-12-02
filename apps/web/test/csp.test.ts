@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCsp, newNonce, SECURITY_HEADERS } from "../src/lib/csp";
+import { buildCsp, newNonce, OAUTH_FORM_ACTION, SECURITY_HEADERS } from "../src/lib/csp";
 
 describe("FR-R50 Content-Security-Policy", () => {
   const nonce = "AAAAAAAAAAAAAAAAAAAAAA==";
@@ -26,6 +26,13 @@ describe("FR-R50 Content-Security-Policy", () => {
     const csp = buildCsp({ nonce, dev: true });
     expect(csp).toContain("'unsafe-eval'");
     expect(csp).not.toContain("upgrade-insecure-requests");
+  });
+
+  it("MCP-5: only the OAuth consent page may send a form back to Claude", () => {
+    expect(buildCsp({ nonce })).toContain("form-action 'self';");
+    const consent = buildCsp({ nonce, formAction: OAUTH_FORM_ACTION });
+    expect(consent).toContain("form-action 'self' https://claude.ai https://claude.com http://localhost:* http://127.0.0.1:*;");
+    expect(consent).toContain(`script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`);
   });
 
   it("rejects a nonce that could break out of the header", () => {
