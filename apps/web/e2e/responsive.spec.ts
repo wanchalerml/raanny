@@ -18,7 +18,7 @@ const CONSENT = "/oauth/authorize?" + new URLSearchParams({
 });
 
 const PAGES: [path: string, session: string | null][] = [
-  ["/", null], ["/login", null], ["/p/KRUA", null], ["/p/KRUA/ep3", null],
+  ["/", null], ["/login", null], ["/privacy", null], ["/p/KRUA", null], ["/p/KRUA/ep3", null],
   ["/app", PARTNER], ["/app/programs", PARTNER], ["/app/links", PARTNER], ["/app/stats", PARTNER],
   ["/app/customers", PARTNER], ["/app/earnings", PARTNER], ["/app/kit", PARTNER], ["/app/guide", PARTNER],
   ["/app/verify", PARTNER], ["/app/profile", PARTNER],

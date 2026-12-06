@@ -39,6 +39,7 @@ export default async function ProfilePage() {
         <h2 className="text-xl font-bold">การเชื่อมต่อ AI (Claude)</h2>
         <p className="mt-1 text-sm text-slate-600">
           ให้ Claude อ่านลิงก์ สถิติ ค่าคอม และโปรแกรมของคุณแบบอ่านอย่างเดียว · โอน/ถอนเงิน แก้บัญชีรับเงิน และการตั้งค่า ทำในแอปนี้เท่านั้น
+          {" · "}<a href="/privacy#ai-mcp" className="underline">ความเป็นส่วนตัว</a>
           {mcpOn !== true && <span className="mt-1 block text-amber-800">ยังไม่เปิดให้ใช้ (ทีมงานกำลังทดสอบ)</span>}
         </p>
         <ol className="mt-3 list-decimal pl-5 text-sm text-slate-700">

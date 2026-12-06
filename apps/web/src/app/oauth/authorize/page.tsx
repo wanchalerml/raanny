@@ -61,7 +61,7 @@ export default async function AuthorizePage({ searchParams }: PageProps<"/oauth/
     </ul>
     <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
       ทำไม่ได้: โอน/ถอนเงิน แก้บัญชีรับเงิน อนุมัติจ่าย หรือเปลี่ยนการตั้งค่า · ข้อมูลที่ส่งไปจะถูกประมวลผลโดยผู้ให้บริการ AI ตามนโยบายของผู้ให้บริการรายนั้น ·
-      ยกเลิกได้ทุกเมื่อที่ โปรไฟล์ › การเชื่อมต่อ AI
+      ยกเลิกได้ทุกเมื่อที่ โปรไฟล์ › การเชื่อมต่อ AI · <a href="/privacy#ai-mcp" className="underline">ความเป็นส่วนตัว</a>
     </p>
     <p className="mt-3 text-xs text-slate-500">หลังอนุญาตจะกลับไปที่ {client.redirect_host}</p>
     <form action={mcpConsentAction} className="mt-6 flex flex-wrap gap-3">
