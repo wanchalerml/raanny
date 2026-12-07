@@ -414,7 +414,7 @@ async function runTool(db: D1Database, actor: Actor, partnerId: string, name: st
           },
           by_day: [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day)).slice(0, PAGE)
             .map((d) => ({ day: d.day, clicks: d.clicks, signups: d.signups, first_purchases: d.first_purchases, sales_baht: baht(d.sales) })),
-          note: "ยอดซื้อเป็นยอดก่อน VAT ของลูกค้าที่ผูกกับรหัส · ไม่มีข้อมูลระบุตัวผู้ซื้อ · ค่าคอมต่อวันเป็นค่าประมาณ ยอดจริงอยู่ใน my_commissions",
+          note: "ยอดซื้อ/ซื้อครั้งแรก/ค่าคอม รวมทุกโปรแกรม (Bisedd + โปรแกรมอื่น เช่น cars-tokens) · ยอดซื้อเป็นยอดก่อน VAT ของลูกค้าที่ผูกกับรหัส · ไม่มีข้อมูลระบุตัวผู้ซื้อ · ค่าคอมต่อวันเป็นค่าประมาณ ยอดจริงอยู่ใน my_commissions",
           app_url: `${app}/app/stats?from=${from}&to=${to}`,
         },
       };

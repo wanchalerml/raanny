@@ -36,7 +36,7 @@ export default async function StatsPage({ searchParams }: PageProps<"/app/stats"
       <div>
         <span className="eyebrow"><span className="eyebrow-dot" />Analytics · {from} → {to}</span>
         <h1 className="mt-3 text-3xl font-bold">สถิติ</h1>
-        <p className="mt-1 text-sm text-slate-600">ยอดซื้อเป็นเงินที่ลูกค้าจ่ายจริง ก่อน VAT หลังส่วนลด · ไม่แสดงชื่อลูกค้า · {BRAND.noIncomeGuarantee}</p>
+        <p className="mt-1 text-sm text-slate-600">ยอดซื้อเป็นเงินที่ลูกค้าจ่ายจริง ก่อน VAT หลังส่วนลด รวมทุกโปรแกรม · ไม่แสดงชื่อลูกค้า · {BRAND.noIncomeGuarantee}</p>
       </div>
       <form method="get" className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-sm">ตั้งแต่<input type="date" name="from" defaultValue={from} className="rounded-md border border-slate-300 px-2 py-1" /></label>

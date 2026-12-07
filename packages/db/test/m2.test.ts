@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createPartner, enrollProgram, processInboundEvents, recordProgramEvent, setProgramStatus, setSetting, upsertUser, type Actor, type EnvelopeV2 } from "../src";
+import { createPartner, enrollProgram, myFunnel, processInboundEvents, recordProgramEvent, setProgramStatus, setSetting, upsertUser, type Actor, type EnvelopeV2 } from "../src";
 import { freshDb } from "./d1";
 
 // M2 (brand-34, RAANNY-B3 approved by Kelvin 7 Nov 2569, FR-R78): Bisedd's payment events of other programs.
@@ -64,6 +64,27 @@ describe("FR-R78 payments of other programs from Bisedd (IC-12, RAANNY-B3)", () 
     await send("cars-tokens", "payment.succeeded", { ...pay, payment_ref: `py_${hex(2)}`, code: null, amount_satang: 55_981 });
     await processInboundEvents(db, cron, { now: T0 + 6000 });
     expect((await ledger(a.partnerId)).at(-1)).toEqual({ kind: "commission", amount_satang: 11_196, program_id: "cars-tokens" });
+  });
+
+  it("#raanny-stats (KOOL 7 Dec 2569): /app/stats and my_stats count program purchases like my_commissions does", async () => {
+    const a = await partner("a");
+    const b = await partner("b");
+    await enrollProgram(db, a, "cars-tokens", true, T0);
+    const cus = `cus_${hex(7, 24)}`;
+    const pay = { payment_ref: `py_${hex(11)}`, customer_ref: cus, code: a.code, click_id: null, paid_at: at(T0), amount_satang: 32_617, livemode: true };
+    await send("cars-tokens", "payment.succeeded", pay);
+    await send("cars-tokens", "payment.succeeded", { ...pay, payment_ref: `py_${hex(12)}`, amount_satang: 55_981 });
+    await send("cars-tokens", "payment.refunded", { refund_ref: `rf_${hex(11)}`, payment_ref: pay.payment_ref, amount_satang: 10_000, kind: "refund", refunded_at: at(T0 + 1000) });
+    await processInboundEvents(db, cron, { now: T0 });
+    // T0 = 2026-11-10 10:00 Bangkok · same customer twice = one first purchase · commission 6,523 + 11,196 − clawback 1,999
+    expect(await myFunnel(db, a, "2026-11-10", "2026-11-10")).toEqual([{
+      day: "2026-11-10", key: "#code", clicks: 0, unique_clicks: 0, signups: 0, first_purchases: 1,
+      sales_satang: 88_598, refunds_satang: 10_000, commission_satang: 15_720,
+    }]);
+    const ledgerSum = (await ledger(a.partnerId)).reduce((n, r) => n + Number(r.amount_satang), 0);
+    expect(ledgerSum).toBe(15_720);
+    expect(await myFunnel(db, a, "2026-11-11", "2026-11-30")).toEqual([]);
+    expect(await myFunnel(db, b, "2026-11-01", "2026-11-30")).toEqual([]);
   });
 
   it("a refund of an unknown payment waits; a manual program only keeps the payment; malformed data fails", async () => {
