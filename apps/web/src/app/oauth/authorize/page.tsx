@@ -1,4 +1,4 @@
-import { getMyPartner, MCP_SCOPE, mcpConsentClient } from "@raanny/db";
+import { getMyPartner, MCP_SCOPE, mcpConsentClient, mcpConsentProblem } from "@raanny/db";
 import { BRAND } from "@/lib/brand";
 import { getEnv } from "@/lib/server/env";
 import { requireViewer } from "@/lib/server/session";
@@ -47,9 +47,24 @@ export default async function AuthorizePage({ searchParams }: PageProps<"/oauth/
   const partner = await getMyPartner(DB, actor);
 
   if (!client) {
+    // say which check failed (client ids and redirect URIs are public values) and leave it in the Workers log
+    const why = q.client_id && q.redirect_uri ? await mcpConsentProblem(DB, actor, { clientId: q.client_id, redirectUri: q.redirect_uri }) : null;
+    const reason = !q.client_id || !q.redirect_uri ? "missing_params" : (why?.problem ?? "unknown");
+    console.log(JSON.stringify({ mcp: "consent_refused", reason, client_id: q.client_id ?? null, redirect_uri: q.redirect_uri ?? null,
+      registered: why?.problem === "redirect_mismatch" ? why.registered : null }));
     return shell(<>
       <h1 className="text-xl font-bold">ลิงก์เชื่อมต่อไม่ถูกต้อง</h1>
-      <p className="mt-2 text-sm text-slate-600">แอปที่ขอเชื่อมต่อไม่ได้ลงทะเบียน หรือที่อยู่กลับไม่ตรงกับที่ลงทะเบียนไว้ · ลองเพิ่ม connector ใหม่จาก Claude อีกครั้ง</p>
+      <p className="mt-2 text-sm text-slate-600">
+        {reason === "unknown_client" ? "Raanny ไม่รู้จักแอปนี้ (client_id ไม่มีในระบบ) · ลบ connector Raanny ใน Claude แล้วเพิ่มใหม่ เพื่อให้ Claude ลงทะเบียนใหม่"
+          : reason === "redirect_mismatch" ? "ที่อยู่กลับ (redirect_uri) ไม่ตรงกับที่แอปนี้ลงทะเบียนไว้ · ลบ connector Raanny ใน Claude แล้วเพิ่มใหม่"
+          : "ลิงก์ขาด client_id หรือ redirect_uri · ลองกด Connect จาก Claude อีกครั้ง"}
+      </p>
+      <dl className="mt-4 break-all rounded-lg bg-slate-50 p-3 text-xs text-slate-600" data-testid="consent-problem">
+        <dt className="font-semibold">รหัสปัญหา</dt><dd>{reason}</dd>
+        <dt className="mt-2 font-semibold">client_id</dt><dd>{q.client_id ?? "-"}</dd>
+        <dt className="mt-2 font-semibold">redirect_uri</dt><dd>{q.redirect_uri ?? "-"}</dd>
+        {why?.problem === "redirect_mismatch" && (<><dt className="mt-2 font-semibold">ลงทะเบียนไว้</dt><dd>{why.registered.join(" · ")}</dd></>)}
+      </dl>
     </>);
   }
   const bad = q.response_type !== "code" || q.code_challenge_method !== "S256" || !q.code_challenge || (q.scope && q.scope.split(" ").some((s) => s !== MCP_SCOPE));

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-  createLink, createPartner, DbAuthError, MCP_TOOLS, mcpCallTool, mcpConsentClient, mcpCreateCode, mcpGate, mcpRegisterClient,
-  mcpRevokeToken, mcpToken, myMcpGrants, redirectAllowed, revokeMyMcpGrant, setSetting, upsertUser, type Actor, type McpGrant,
+  createLink, createPartner, DbAuthError, MCP_TOOLS, mcpCallTool, mcpConsentClient, mcpConsentProblem, mcpCreateCode, mcpGate, mcpRegisterClient,
+  mcpRevokeToken, mcpToken, myMcpGrants, redirectAllowed, redirectRegistered, revokeMyMcpGrant, setSetting, upsertUser, type Actor, type McpGrant,
 } from "../src";
 import { freshDb } from "./d1";
 
@@ -60,11 +60,24 @@ describe("MCP-5 registration (RFC 7591)", () => {
   });
 });
 
+describe("#mcp-raanny-connect-blocked (7 Dec 2569): redirect URIs stay exact", () => {
+  it("only a registered URI, exactly", () => {
+    expect(redirectRegistered([REDIRECT], REDIRECT)).toBe(true);
+    for (const bad of ["https://claude.com/api/mcp/auth_callback", "https://claude.ai/api/mcp/auth_callback?x=1", "https://evil.example/api/mcp/auth_callback"]) {
+      expect(redirectRegistered([REDIRECT], bad), bad).toBe(false);
+    }
+    expect(redirectRegistered(["https://evil.example/cb"], "https://evil.example/cb")).toBe(false);
+  });
+});
+
 describe("MCP-5 code + PKCE + tokens", () => {
   it("a code is for the registered redirect URI, PKCE S256, one use; a second use revokes the grant", async () => {
     const p = await partner("a");
     const clientId = await client();
     expect(await mcpConsentClient(db, p, { clientId, redirectUri: "https://claude.ai/other" })).toBeNull();
+    expect(await mcpConsentProblem(db, p, { clientId, redirectUri: "https://claude.ai/other" })).toEqual({ problem: "redirect_mismatch", asked: "https://claude.ai/other", registered: [REDIRECT] });
+    expect(await mcpConsentProblem(db, p, { clientId: "mcpc_nope", redirectUri: REDIRECT })).toEqual({ problem: "unknown_client" });
+    expect(await mcpConsentProblem(db, p, { clientId, redirectUri: REDIRECT })).toBeNull();
     await expect(mcpCreateCode(db, p, { clientId, redirectUri: REDIRECT, codeChallenge: CHALLENGE, codeChallengeMethod: "plain" }, T0)).rejects.toThrow(/PKCE/);
     const code = await mcpCreateCode(db, p, { clientId, redirectUri: REDIRECT, codeChallenge: CHALLENGE, codeChallengeMethod: "S256" }, T0);
     const base = { grant_type: "authorization_code", code, client_id: clientId, redirect_uri: REDIRECT };
