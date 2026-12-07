@@ -82,6 +82,26 @@ export async function mcpRegisterClient(
 }
 
 /** What the consent page shows, after checking the client and that the redirect URI was registered exactly. */
+/** The redirect URI asked for is exactly one the client registered (RFC 6749 §3.1.2.3) and still allowed. */
+export function redirectRegistered(registered: readonly string[], uri: string): boolean {
+  return redirectAllowed(uri) && registered.includes(uri);
+}
+
+export type McpConsentProblem = { problem: "unknown_client" } | { problem: "redirect_mismatch"; asked: string; registered: string[] };
+
+/** Why the consent page cannot go on, for the page to say plainly (client ids and redirect URIs are public values). */
+export async function mcpConsentProblem(
+  db: D1Database,
+  actor: Actor,
+  q: { clientId: string; redirectUri: string },
+): Promise<McpConsentProblem | null> {
+  if (actor.kind !== "partner") throw new DbAuthError("requires a signed-in person");
+  const row = await db.prepare(`SELECT redirect_uris FROM mcp_clients WHERE id = ?`).bind(q.clientId).first<{ redirect_uris: string }>();
+  if (!row) return { problem: "unknown_client" };
+  const registered = JSON.parse(row.redirect_uris) as string[];
+  return redirectRegistered(registered, q.redirectUri) ? null : { problem: "redirect_mismatch", asked: q.redirectUri, registered };
+}
+
 export async function mcpConsentClient(
   db: D1Database,
   actor: Actor,
@@ -89,7 +109,7 @@ export async function mcpConsentClient(
 ): Promise<{ client_name: string; redirect_host: string } | null> {
   if (actor.kind !== "partner") throw new DbAuthError("requires a signed-in person");
   const row = await db.prepare(`SELECT name, redirect_uris FROM mcp_clients WHERE id = ?`).bind(q.clientId).first<{ name: string; redirect_uris: string }>();
-  if (!row || !(JSON.parse(row.redirect_uris) as string[]).includes(q.redirectUri) || !redirectAllowed(q.redirectUri)) return null;
+  if (!row || !redirectRegistered(JSON.parse(row.redirect_uris) as string[], q.redirectUri)) return null;
   return { client_name: row.name, redirect_host: new URL(q.redirectUri).host };
 }
 

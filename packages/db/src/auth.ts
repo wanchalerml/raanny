@@ -24,7 +24,9 @@ export type OAuthStateRow = {
 /** Only same-site paths are kept as a post-login destination (no open redirect). */
 export function safeRedirectPath(path: string | null | undefined): string | null {
   if (!path || !path.startsWith("/") || path.startsWith("//") || path.includes("\\")) return null;
-  return path.length <= 200 ? path : null;
+  // 2000: the MCP consent URL (client_id, redirect_uri, PKCE, state, resource) is longer than the 200 kept before,
+  // so a partner who signed in from it landed on /app instead (#mcp-raanny-connect-blocked 7 Dec 2569)
+  return path.length <= 2000 ? path : null;
 }
 
 export async function createOAuthState(

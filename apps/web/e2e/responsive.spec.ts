@@ -119,3 +119,19 @@ test("consent page with a staff session asks for the partner sign-in", async ({ 
   expect(start.searchParams.get("next")).toBe(CONSENT);
   await expect(page.getByRole("button", { name: "อนุญาต" })).toHaveCount(0);
 });
+
+// #mcp-raanny-connect-blocked (7 Dec 2569, 12:03): "ลิงก์เชื่อมต่อไม่ถูกต้อง" said nothing about which check failed
+// (it was a client claude.ai remembered from before; removing and adding the connector fixed it).
+test("consent page names the failed check: unknown client · redirect_uri not registered", async ({ page, context }) => {
+  await context.addCookies([{ name: "__Host-raanny_session", value: PARTNER, domain: "127.0.0.1", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
+  const unknown = CONSENT.replace("mcpc_e2eclaude0000000000", "mcpc_notregistered00000");
+  expect((await page.goto(unknown, { waitUntil: "networkidle" }))?.status()).toBe(200);
+  await expect(page.getByTestId("consent-problem")).toContainText("unknown_client");
+  await expect(page.getByTestId("consent-problem")).toContainText("mcpc_notregistered00000");
+  const com = CONSENT.replace(encodeURIComponent("https://claude.ai/"), encodeURIComponent("https://claude.com/"));
+  expect(com).not.toBe(CONSENT);
+  expect((await page.goto(com, { waitUntil: "networkidle" }))?.status()).toBe(200);
+  await expect(page.getByTestId("consent-problem")).toContainText("redirect_mismatch");
+  await expect(page.getByTestId("consent-problem")).toContainText("https://claude.ai/api/mcp/auth_callback");
+  await expect(page.getByRole("button", { name: "อนุญาต", exact: true })).toHaveCount(0);
+});

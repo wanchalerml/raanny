@@ -43,6 +43,11 @@ describe("FR-R01a OAuth state", () => {
   it("keeps only same-site redirect paths", () => {
     expect(safeRedirectPath("/app/links")).toBe("/app/links");
     for (const bad of ["https://evil.test", "//evil.test", "/\\evil", "app", null]) expect(safeRedirectPath(bad)).toBeNull();
+    // #mcp-raanny-connect-blocked: the consent URL comes back after sign-in (it is longer than 200)
+    const consent = "/oauth/authorize?" + new URLSearchParams({ response_type: "code", client_id: "mcpc_" + "a".repeat(20), redirect_uri: "https://claude.ai/api/mcp/auth_callback", code_challenge: "c".repeat(43), code_challenge_method: "S256", state: "s".repeat(43), scope: "read", resource: "https://raanny.bisedd.com/mcp" });
+    expect(consent.length).toBeGreaterThan(200);
+    expect(safeRedirectPath(consent)).toBe(consent);
+    expect(safeRedirectPath("/" + "x".repeat(2000))).toBeNull();
   });
 });
 
