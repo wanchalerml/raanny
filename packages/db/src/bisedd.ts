@@ -692,7 +692,14 @@ export async function myFunnel(db: D1Database, actor: Actor, from: string, to: s
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) throw new DbInputError("วันที่ไม่ถูกต้อง");
   const test = await countTestSales(db, actor);
   const live = `(s.livemode = 1 OR ?4 = 1)`;
-  const [clicks, signups, firsts, sales, refunds, commission] = await db.batch<Record<string, unknown>>([
+  // #raanny-stats (KOOL 7 Dec 2569): purchases in other programs (cars-tokens …) are conversions, not Bisedd sales.
+  // Counted here as the same steps so /app/stats and my_stats match my_commissions: attributed orders (credited or
+  // zero commission; reversed = like a void sale), the first per program customer, refunds on their day, and the
+  // commission booked (credited, less clawbacks). Display only: commission itself is computed in programs.ts.
+  const PV = `v.partner_id = ?1 AND v.kind = 'order' AND v.status IN ('credited', 'zero')`;
+  const PKEY = `CASE WHEN pc.via = 'code' THEN '#code' ELSE coalesce((SELECT k.link_id FROM clicks k WHERE k.id = pc.click_id), '') END`;
+  const PJOIN = `LEFT JOIN program_customers pc ON pc.program_id = v.program_id AND pc.customer_ref = v.customer_ref`;
+  const [clicks, signups, firsts, sales, refunds, commission, pFirsts, pSales, pRefunds, pCommission] = await db.batch<Record<string, unknown>>([
     db.prepare(`SELECT day, link_id AS key, clicks, unique_clicks FROM click_daily WHERE partner_id = ?1 AND day BETWEEN ?2 AND ?3`)
       .bind(partnerId, from, to),
     db.prepare(`SELECT c.signup_day AS day, ${KEY_SQL("c")} AS key, count(*) AS n FROM customers c
@@ -713,6 +720,20 @@ export async function myFunnel(db: D1Database, actor: Actor, from: string, to: s
                 FROM sales s JOIN commission_runs cr ON cr.id = s.commission_run_id LEFT JOIN customers c ON c.customer_ref = s.customer_ref
                 WHERE s.partner_id = ?1 AND s.sale_date BETWEEN ?2 AND ?3 AND s.status = 'commissioned' AND ${live} GROUP BY 1, 2`)
       .bind(partnerId, from, to, test),
+    db.prepare(`SELECT f.day, f.key, count(*) AS n FROM (
+                  SELECT min(v.occurred_day) AS day, ${PKEY} AS key FROM conversions v ${PJOIN}
+                  WHERE ${PV} GROUP BY v.program_id, coalesce(v.customer_ref, v.id)) f
+                WHERE f.day BETWEEN ?2 AND ?3 GROUP BY 1, 2`).bind(partnerId, from, to),
+    db.prepare(`SELECT v.occurred_day AS day, ${PKEY} AS key, sum(v.amount_satang) AS n FROM conversions v ${PJOIN}
+                WHERE ${PV} AND v.occurred_day BETWEEN ?2 AND ?3 GROUP BY 1, 2`).bind(partnerId, from, to),
+    db.prepare(`SELECT r.day, r.key, sum(r.n) AS n FROM (
+                  SELECT strftime('%Y-%m-%d', (cr.refunded_at + 25200000) / 1000, 'unixepoch') AS day, ${PKEY} AS key, cr.amount_satang AS n
+                  FROM conversion_refunds cr JOIN conversions v ON v.id = cr.conversion_id ${PJOIN} WHERE ${PV}) r
+                WHERE r.day BETWEEN ?2 AND ?3 GROUP BY 1, 2`).bind(partnerId, from, to),
+    db.prepare(`SELECT v.occurred_day AS day, ${PKEY} AS key,
+                       sum(v.commission_satang - (SELECT coalesce(sum(cr.clawback_satang), 0) FROM conversion_refunds cr WHERE cr.conversion_id = v.id)) AS n
+                FROM conversions v ${PJOIN}
+                WHERE ${PV} AND v.status = 'credited' AND v.occurred_day BETWEEN ?2 AND ?3 GROUP BY 1, 2`).bind(partnerId, from, to),
   ]);
   const rows = new Map<string, FunnelRow>();
   const at = (day: unknown, key: unknown) => {
@@ -730,6 +751,10 @@ export async function myFunnel(db: D1Database, actor: Actor, from: string, to: s
   for (const r of sales.results) at(r.day, r.key).sales_satang = Number(r.n);
   for (const r of refunds.results) at(r.day, r.key).refunds_satang = Number(r.n);
   for (const r of commission.results) at(r.day, r.key).commission_satang = Number(r.n);
+  for (const r of pFirsts.results) at(r.day, r.key).first_purchases += Number(r.n);
+  for (const r of pSales.results) at(r.day, r.key).sales_satang += Number(r.n);
+  for (const r of pRefunds.results) at(r.day, r.key).refunds_satang += Number(r.n);
+  for (const r of pCommission.results) at(r.day, r.key).commission_satang += Number(r.n);
   return [...rows.values()].sort((a, b) => (a.day === b.day ? a.key.localeCompare(b.key) : a.day.localeCompare(b.day)));
 }
 
