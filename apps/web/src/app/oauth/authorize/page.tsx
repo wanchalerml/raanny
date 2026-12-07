@@ -15,10 +15,8 @@ export default async function AuthorizePage({ searchParams }: PageProps<"/oauth/
     const v = sp[k];
     if (typeof v === "string" && v.length <= 2000) q[k] = v;
   }
-  const { session, actor } = await requireViewer(`/oauth/authorize?${new URLSearchParams(q)}`);
-  const { DB } = await getEnv();
-  const client = q.client_id && q.redirect_uri ? await mcpConsentClient(DB, actor, { clientId: q.client_id, redirectUri: q.redirect_uri }) : null;
-  const partner = await getMyPartner(DB, actor);
+  const here = `/oauth/authorize?${new URLSearchParams(q)}`;
+  const { session, actor } = await requireViewer(here);
   const shell = (children: React.ReactNode) => (
     <main className="mx-auto max-w-md px-4 py-12">
       <div className="flex items-center gap-2.5">
@@ -29,6 +27,24 @@ export default async function AuthorizePage({ searchParams }: PageProps<"/oauth/
       <div className="glass mt-8 p-6">{children}</div>
     </main>
   );
+
+  // #mcp-raanny-connect-blocked (7 Dec 2569): one cookie holds one session, so a staff sign-in in the same browser
+  // replaces the partner one. Ask for the partner sign-in instead of failing (the db refuses a staff actor here).
+  if (actor.kind !== "partner") {
+    return shell(<>
+      <h1 className="text-xl font-bold">ตอนนี้เข้าสู่ระบบแบบเจ้าหน้าที่</h1>
+      <p className="mt-2 text-sm text-slate-600">
+        บัญชี {session.email ?? ""} เข้าสู่ระบบแบบเจ้าหน้าที่ Bisedd อยู่ · การเชื่อมต่อ Claude ใช้บัญชีพาร์ทเนอร์ ·
+        กดด้านล่างเพื่อเข้าสู่ระบบแบบพาร์ทเนอร์ (Google บัญชีเดิมได้) แล้วจะกลับมาหน้านี้
+      </p>
+      <a href={`/auth/google/start?next=${encodeURIComponent(here)}`} className="mt-6 inline-block rounded-xl bg-brand-600 px-5 py-2.5 font-semibold text-white">
+        เข้าสู่ระบบแบบพาร์ทเนอร์
+      </a>
+    </>);
+  }
+  const { DB } = await getEnv();
+  const client = q.client_id && q.redirect_uri ? await mcpConsentClient(DB, actor, { clientId: q.client_id, redirectUri: q.redirect_uri }) : null;
+  const partner = await getMyPartner(DB, actor);
 
   if (!client) {
     return shell(<>
