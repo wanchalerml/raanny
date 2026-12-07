@@ -37,7 +37,7 @@ export default async function SettingsPage() {
           <ActionForm key={e.key} action={settingAction} submit="บันทึก" className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 p-3">
             <input type="hidden" name="key" value={e.key} />
             <label className="flex flex-1 flex-col gap-1 text-sm"><span className="font-medium">{e.label}</span>
-              <input name="value" defaultValue={values[i] === null || values[i] === undefined ? "" : String(values[i])} className={input} />
+              <input name="value" defaultValue={values[i] === null || values[i] === undefined ? "" : Array.isArray(values[i]) ? JSON.stringify(values[i]) : String(values[i])} className={input} />
               <span className="text-xs text-slate-500">{e.hint}</span></label>
             <input name="note" placeholder="หมายเหตุ" className={input} />
           </ActionForm>

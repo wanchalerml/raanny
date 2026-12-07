@@ -31,6 +31,7 @@ const PAGES: [path: string, session: string | null][] = [
   ["/app/verify", REJECTED], ["/app", REJECTED],
   ["/no-such-page", null], // the 404 page (answers 404, checked like any page)
   [CONSENT, PARTNER], // #mcp-all-raanny: "เชื่อมต่อ Claude กับ Raanny"
+  [CONSENT, STAFF], [CONSENT, NEWUSER], // #mcp-raanny-connect-blocked: a staff session got a server error (7 Dec)
 ];
 const WHO = new Map([[null, "guest"], [PARTNER, "partner"], [STAFF, "staff"], [JURISTIC, "juristic pending"], [NEWUSER, "not a partner"], [REJECTED, "rejected"]]);
 
@@ -103,3 +104,18 @@ for (const size of SIZES) {
     }
   });
 }
+
+// #mcp-raanny-connect-blocked (7 Dec 2569): KOOL's staff sign-in replaced Kelvin's partner session and the consent
+// page threw. It must answer 200 and offer the partner sign-in that comes back to the same consent URL.
+test("consent page with a staff session asks for the partner sign-in", async ({ page, context }) => {
+  await context.addCookies([{ name: "__Host-raanny_session", value: STAFF, domain: "127.0.0.1", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
+  const res = await page.goto(CONSENT, { waitUntil: "networkidle" });
+  expect(res?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "ตอนนี้เข้าสู่ระบบแบบเจ้าหน้าที่" })).toBeVisible();
+  const href = await page.getByRole("link", { name: "เข้าสู่ระบบแบบพาร์ทเนอร์" }).getAttribute("href");
+  const start = new URL(href ?? "", "https://x.test");
+  expect(start.pathname).toBe("/auth/google/start");
+  expect(start.searchParams.get("staff")).toBeNull();
+  expect(start.searchParams.get("next")).toBe(CONSENT);
+  await expect(page.getByRole("button", { name: "อนุญาต" })).toHaveCount(0);
+});

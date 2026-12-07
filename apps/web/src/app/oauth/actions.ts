@@ -22,6 +22,8 @@ export async function mcpConsentAction(form: FormData): Promise<void> {
     if (str(form, k)) q.set(k, str(form, k));
   }
   const { actor } = await requireViewer(`/oauth/authorize?${q}`);
+  // a staff session (not a partner): the page asks for the partner sign-in
+  if (actor.kind !== "partner") redirect(`/oauth/authorize?${q}`);
   const { DB, APP_URL } = await getEnv();
   const issuer = APP_URL.replace(/\/+$/, "");
   const clientId = str(form, "client_id");
