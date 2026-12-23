@@ -170,8 +170,18 @@ export type ConversionInput = {
   package?: string | null;
   amountSatang: number;
   occurredAt: number;
+  /** When Raanny received the event (inbox). The hold before payout counts from the later of this and occurredAt. */
+  receivedAt?: number;
   source: "webhook" | "manual";
 };
+
+/** An event time from a sender may be at most this far ahead of the moment Raanny received the event. */
+export const EVENT_FUTURE_TOLERANCE_MS = 5 * 60_000;
+
+/** The sender's time is not in the future (beyond the tolerance) compared with when the event arrived. */
+export function eventTimeOk(eventAt: number, receivedAt: number): boolean {
+  return eventAt <= receivedAt + EVENT_FUTURE_TOLERANCE_MS;
+}
 
 export type ConversionStatus = "credited" | "zero" | "not_attributed" | "not_enrolled" | "program_inactive" | "reversed";
 export type ConversionPlan =
@@ -293,7 +303,9 @@ export async function planConversion(db: D1Database, actor: Actor, c: Conversion
           `INSERT INTO ledger_entries (id, partner_id, kind, amount_satang, entry_date, ref_table, ref_id, note, created_by, created_at, program_id)
            VALUES (?, ?, 'commission', ?, ?, 'conversions', ?, ?, ?, ?, ?) ON CONFLICT (kind, ref_table, ref_id) DO NOTHING`,
         )
-        .bind(newId("le"), partnerId, commission, day, id, `${program.id} ${c.kind} ${c.conversionRef}`.slice(0, 300),
+        // the hold counts from the later of the event's day and the day Raanny received it (a back-dated event
+        // does not shorten it); the conversion itself keeps the event's own day (occurred_day) for reports
+        .bind(newId("le"), partnerId, commission, c.receivedAt !== undefined ? bkkDate(Math.max(c.occurredAt, c.receivedAt)) : day, id, `${program.id} ${c.kind} ${c.conversionRef}`.slice(0, 300),
           actor.kind === "staff" ? actor.email : null, now, program.id),
     );
   }

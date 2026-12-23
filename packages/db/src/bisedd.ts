@@ -5,7 +5,7 @@ import { auditStatement } from "./audit";
 import { resolveCode } from "./codes";
 import { newId } from "./ids";
 import { recordWhtIssued } from "./payouts";
-import { getProgram, planConversion, planConversionRefund, planConversionReversal } from "./programs";
+import { eventTimeOk, getProgram, planConversion, planConversionRefund, planConversionReversal } from "./programs";
 import { getSetting } from "./settings";
 import { bkkDate } from "./time";
 
@@ -163,11 +163,12 @@ async function applyConversionEvent(db: D1Database, actor: Actor, row: InboundRo
   if (typeof d.kind !== "string" || !kinds.includes(d.kind)) return { kind: "failed", result: "kind" };
   if (!isSatang(d.amount_satang)) return { kind: "failed", result: "amount_satang" };
   if (occurredAt === null) return { kind: "failed", result: "occurred_at" };
+  if (!eventTimeOk(occurredAt, row.received_at)) return { kind: "failed", result: "occurred_at is in the future" };
   const plan = await planConversion(db, actor, {
     programId: row.program_id, conversionRef: ref, eventId: row.event_id,
     code: optStr(d.code, 32), clickId: optStr(d.click_id, 40), customerRef: optStr(d.customer_ref, 64),
     kind: d.kind as "lead" | "signup" | "tutorial" | "order", stage: optStr(d.stage, 20), package: optStr(d.package, 20),
-    amountSatang: d.amount_satang, occurredAt, source: "webhook",
+    amountSatang: d.amount_satang, occurredAt, receivedAt: row.received_at, source: "webhook",
   }, now);
   if (plan.duplicate) return { kind: "ignored", result: `duplicate conversion ${plan.id}` };
   return { kind: "done", result: `${plan.status} ${plan.commission_satang}${plan.reason ? ` (${plan.reason})` : ""}`, statements: plan.statements };
@@ -190,8 +191,9 @@ async function applyProgramPaymentEvent(db: D1Database, actor: Actor, row: Inbou
     const paidAt = parseTime(d.paid_at);
     const amount = isSatang(d.amount_satang) ? d.amount_satang : isSatang(d.amount_ex_vat_satang) ? d.amount_ex_vat_satang : null;
     if (!isRef(d.payment_ref, "py") || paidAt === null || amount === null) return { kind: "failed", result: "invalid payment.succeeded data" };
+    if (!eventTimeOk(paidAt, row.received_at)) return { kind: "failed", result: "paid_at is in the future" };
     const plan = await planConversion(db, actor, {
-      programId: program.id, conversionRef: d.payment_ref, eventId: row.event_id, kind: "order", amountSatang: amount, occurredAt: paidAt, source: "webhook",
+      programId: program.id, conversionRef: d.payment_ref, eventId: row.event_id, kind: "order", amountSatang: amount, occurredAt: paidAt, receivedAt: row.received_at, source: "webhook",
       code: optStr(d.code, 32), clickId: optStr(d.click_id, 40), customerRef: isRef(d.customer_ref, "cus") ? d.customer_ref : null,
     }, now);
     if (plan.duplicate) return { kind: "ignored", result: `duplicate payment ${d.payment_ref}` };
@@ -200,6 +202,7 @@ async function applyProgramPaymentEvent(db: D1Database, actor: Actor, row: Inbou
   const refundedAt = parseTime(d.refunded_at);
   const amount = isSatang(d.amount_satang) ? d.amount_satang : isSatang(d.amount_ex_vat_satang) ? d.amount_ex_vat_satang : null;
   if (!isRef(d.refund_ref, "rf") || !isRef(d.payment_ref, "py") || refundedAt === null || amount === null) return { kind: "failed", result: "invalid payment.refunded data" };
+  if (!eventTimeOk(refundedAt, row.received_at)) return { kind: "failed", result: "refunded_at is in the future" };
   const plan = await planConversionRefund(db, actor, { programId: program.id, refundRef: d.refund_ref, paymentRef: d.payment_ref, amountSatang: amount, refundedAt, eventId: row.event_id }, now);
   if (!plan.found) return { kind: "wait", result: "payment not received yet" };
   if (plan.duplicate) return { kind: "ignored", result: `duplicate refund ${d.refund_ref}` };
