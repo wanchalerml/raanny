@@ -191,6 +191,7 @@ describe("FR-R13 links", () => {
     await createLink(db, b, { slug: "ep3", platform: "youtube" }, T0);
     expect((await listMyLinks(db, a)).map((l) => l.id)).toEqual([id]);
     await expect(archiveLink(db, b, id, T0)).rejects.toThrow(/ไม่พบลิงก์/);
+    expect(await db.prepare(`SELECT count(*) AS n FROM audit_log WHERE action = 'link.archive'`).first()).toEqual({ n: 0 }); // nothing recorded for a link that is not theirs
     await archiveLink(db, a, id, T0 + 1);
     expect(await listMyLinks(db, a)).toEqual([]);
     expect(await listMyLinks(db, a, { includeArchived: true })).toHaveLength(1);
