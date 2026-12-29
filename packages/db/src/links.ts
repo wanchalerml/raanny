@@ -77,6 +77,9 @@ export async function listMyLinks(db: D1Database, actor: Actor, opts: { includeA
 /** FR-R13: archived links stay in stats and keep resolving. Only the owner can archive. */
 export async function archiveLink(db: D1Database, actor: Actor, linkId: string, now: number = Date.now()): Promise<void> {
   const partnerId = requirePartner(actor);
+  // the audit row is written only for a link this partner owns (nothing is recorded for ids that are not theirs)
+  const own = await db.prepare(`SELECT 1 AS x FROM links WHERE id = ? AND partner_id = ? AND archived_at IS NULL`).bind(linkId, partnerId).first();
+  if (!own) throw new DbInputError("ไม่พบลิงก์");
   const [r] = await db.batch([
     db.prepare(`UPDATE links SET archived_at = ? WHERE id = ? AND partner_id = ? AND archived_at IS NULL`).bind(now, linkId, partnerId),
     auditStatement(db, actor, "link.archive", { table: "links", id: linkId }, {}, now),
