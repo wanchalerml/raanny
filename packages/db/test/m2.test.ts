@@ -87,6 +87,31 @@ describe("FR-R78 payments of other programs from Bisedd (IC-12, RAANNY-B3)", () 
     expect(await myFunnel(db, b, "2026-11-01", "2026-11-30")).toEqual([]);
   });
 
+  it("time guard: an event time more than 5 minutes ahead is refused; a back-dated payment is held from the day it was received", async () => {
+    const a = await partner("a");
+    await enrollProgram(db, a, "cars-tokens", true, T0);
+    const base = { customer_ref: `cus_${hex(5, 24)}`, code: a.code, amount_satang: 10_000, livemode: true };
+    const old = `py_${hex(21)}`, edge = `py_${hex(22)}`, future = `py_${hex(23)}`;
+    await send("cars-tokens", "payment.succeeded", { ...base, payment_ref: old, paid_at: at(T0 - 40 * 86_400_000) }); // 40 days back
+    await send("cars-tokens", "payment.succeeded", { ...base, payment_ref: edge, paid_at: at(T0 + 4 * 60_000) }); // inside 5 minutes
+    await send("cars-tokens", "payment.succeeded", { ...base, payment_ref: future, paid_at: at(T0 + 6 * 60_000) }); // beyond 5 minutes
+    await send("cars-tokens", "payment.refunded", { refund_ref: `rf_${hex(21)}`, payment_ref: old, amount_satang: 100, refunded_at: at(T0 + 3_600_000) });
+    expect(await processInboundEvents(db, cron, { now: T0 })).toMatchObject({ processed: 4, done: 2, failed: 2 });
+    expect(await results()).toEqual([
+      "done: credited 2000",
+      "done: credited 2000",
+      "failed: paid_at is in the future",
+      "failed: refunded_at is in the future",
+    ]);
+    const rows = await db.prepare(`SELECT c.conversion_ref AS ref, c.occurred_day, l.entry_date FROM conversions c JOIN ledger_entries l ON l.ref_id = c.id AND l.kind = 'commission' ORDER BY c.conversion_ref`).all();
+    // the conversion keeps the event's own day; the ledger day (hold) is the later of the event and the receipt (T0 = 10 Nov 10:00 Bangkok)
+    expect(rows.results).toEqual([
+      { ref: old, occurred_day: "2026-10-01", entry_date: "2026-11-10" },
+      { ref: edge, occurred_day: "2026-11-10", entry_date: "2026-11-10" },
+    ]);
+    expect(await db.prepare(`SELECT count(*) AS n FROM conversions WHERE conversion_ref = ?`).bind(future).first()).toEqual({ n: 0 });
+  });
+
   it("a refund of an unknown payment waits; a manual program only keeps the payment; malformed data fails", async () => {
     const a = await partner("a");
     await enrollProgram(db, a, "cars-rental", true, T0);
